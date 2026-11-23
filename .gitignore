@@ -1,0 +1,9 @@
+.venv/
+.deps/
+__pycache__/
+*.py[cod]
+data_flickr30k/
+embeddings/
+indexes/
+.model-cache/
+results/.report-*/

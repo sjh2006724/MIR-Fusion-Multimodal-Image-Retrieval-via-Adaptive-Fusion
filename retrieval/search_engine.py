@@ -23,6 +23,17 @@ class SearchResult:
     excluded: int
 
 
+def search_vectors(vector, index, build, query, k, exclude=frozenset()):
+    if k < 1:
+        raise ValueError("Top-K 必须大于 0")
+    count = min(k + len(exclude), index.ntotal)
+    params = query_parameters(build, query, count)
+    vector = np.ascontiguousarray(vector, dtype=np.float32)
+    scores, labels = index.search(vector, count, params=params)
+    return [(int(row), float(score)) for row, score in zip(labels[0], scores[0])
+            if row >= 0 and row not in exclude][:k]
+
+
 class SearchEngine:
     def __init__(self, records, encoder: ClipEncoder):
         self.records = records
@@ -47,17 +58,8 @@ class SearchEngine:
         return self._search(vector, index, build, query, k, exclude, perf_counter() - start)
 
     def _search(self, vector, index, build: BuildOptions, query: QueryOptions, k, exclude, encode_s):
-        if k < 1:
-            raise ValueError("Top-K 必须大于 0")
-        candidates = min(k + len(exclude), index.ntotal)
-        params = query_parameters(build, query, candidates)
-        vector = np.ascontiguousarray(vector, dtype=np.float32)
         start = perf_counter()
-        scores, labels = index.search(vector, candidates, params=params)
+        ranked = search_vectors(vector, index, build, query, k, exclude)
         index_ms = (perf_counter() - start) * 1000
-        hits = [
-            Hit(self.records[int(row)], float(score))
-            for row, score in zip(labels[0], scores[0])
-            if row >= 0 and row not in exclude
-        ][:k]
+        hits = [Hit(self.records[row], score) for row, score in ranked]
         return SearchResult(hits, encode_s * 1000, index_ms, len(exclude))

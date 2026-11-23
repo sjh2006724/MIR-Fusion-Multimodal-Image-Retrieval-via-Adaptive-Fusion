@@ -1,6 +1,7 @@
-torch>=2.5,<3
-torchvision>=0.20,<1
+torch>=2.6,<3
+torchvision>=0.21,<1
 open-clip-torch>=3.2,<4
+transformers>=4.57,<5
 faiss-cpu>=1.11,<2
 numpy>=1.26,<3
 pandas>=2.1,<4

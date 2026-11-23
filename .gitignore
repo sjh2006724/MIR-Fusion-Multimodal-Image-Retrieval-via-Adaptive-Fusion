@@ -6,4 +6,5 @@ data_flickr30k/
 embeddings/
 indexes/
 .model-cache/
+.phase2-work/
 results/.report-*/

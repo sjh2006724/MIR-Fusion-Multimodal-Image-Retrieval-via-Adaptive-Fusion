@@ -14,6 +14,7 @@ from evaluation.visualization import (
 )
 from utils.cache import read_json
 from web.common import page_heading
+from web import retrieval_experiments
 
 
 def _report(settings, key):
@@ -44,7 +45,11 @@ def _report(settings, key):
 
 
 def benchmark_page(settings):
-    page_heading("Benchmark", "算法性能对比", "三种索引在同一图库、同一批文字查询下的召回率、延迟和构建成本。")
+    page_heading("Benchmark", "算法性能对比", "查看索引或文本检索模式的实测召回率与查询延迟。")
+    section = st.radio("对比对象", ["文本检索模式", "FAISS 索引"], horizontal=True)
+    if section == "文本检索模式":
+        retrieval_experiments.overview(settings)
+        return
     report = _report(settings, "benchmark-run")
     if not report:
         return
@@ -87,7 +92,11 @@ def benchmark_page(settings):
 
 
 def analysis_page(settings):
-    page_heading("Analysis", "准确率与效率", "观察索引设置如何改变召回率和查询延迟。")
+    page_heading("Analysis", "准确率与效率", "观察融合、候选重排和索引配置如何改变召回率与延迟。")
+    section = st.radio("分析对象", ["混合检索与重排序", "FAISS 索引"], horizontal=True)
+    if section == "混合检索与重排序":
+        retrieval_experiments.analysis(settings)
+        return
     report = _report(settings, "analysis-run")
     if not report:
         return

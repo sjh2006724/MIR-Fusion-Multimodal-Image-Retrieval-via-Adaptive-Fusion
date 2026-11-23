@@ -43,7 +43,7 @@ def home(settings, search, benchmark):
         '<div class="vs-eyebrow">数据挖掘课程项目</div>'
         '<h1>VectoSearch</h1><h2>跨模态语义图文检索</h2>'
         '<p>用一句描述寻找图片，或上传照片寻找语义相近的场景。'
-        '切换三种向量索引，观察相同查询的准确率与耗时。</p></div>'
+        '结合语义与关键词，或用 BLIP 对候选图片重新排序。</p></div>'
         f'{preview}</section>'
     )
     first, second, _ = st.columns([1.15, 1.15, 3])

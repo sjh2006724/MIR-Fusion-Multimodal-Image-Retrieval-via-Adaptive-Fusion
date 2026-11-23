@@ -3,10 +3,15 @@ from html import escape
 import streamlit as st
 from PIL import Image
 
+from models.blip_reranker import BlipReranker, blip_options
 from models.clip_encoder import ClipEncoder
+from retrieval.bm25 import load_or_build_bm25
 from retrieval.index_builder import ALGORITHMS, BuildOptions, QueryOptions, default_nlist
 from retrieval.index_manager import load_or_build
 from retrieval.search_engine import SearchEngine
+from retrieval.text_search import (
+    BLIP, BM25, HYBRID, MODES, DEFAULT_BLIP_BATCH, DEFAULT_DEPTH, DEFAULT_RRF_K, TextRetriever,
+)
 from utils.cache import Embeddings, available_caches
 from utils.data_loader import fetch_images, thumbnail
 from web.common import page_heading
@@ -32,6 +37,16 @@ def _encoder(settings, model_version):
 @st.cache_resource(show_spinner=False, max_entries=12)
 def _index(root, path, build):
     return load_or_build(root, _bundle(path), build)
+
+
+@st.cache_resource(show_spinner=False, max_entries=3)
+def _bm25(root, path):
+    return load_or_build_bm25(root, _bundle(path))
+
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _blip(settings, source, device):
+    return BlipReranker(settings, source=source, device=device)
 
 
 @st.cache_data(show_spinner=False, max_entries=24)
@@ -67,39 +82,65 @@ def _label(info):
     return f"{info['split']} · {info['count']:,} 张{sample} · {info['key'][:6]}"
 
 
-def _show_hits(settings, key, result, algorithm, detail, k, preview):
+def _show_hits(settings, key, result, records, method, algorithm, detail, k, preview):
     st.subheader("检索结果")
+    if method is None:
+        hits = [(hit.record, hit.score, None) for hit in result.hits]
+        timings = {"查询编码": result.encode_ms, "FAISS": result.index_ms}
+        total = sum(timings.values())
+    else:
+        hits = [(records[hit.row], hit.score, hit) for hit in result.hits]
+        timings = {
+            label: result.timings[field] for field, label in (
+                ("clip_encode_ms", "CLIP 编码"), ("faiss_ms", "FAISS"), ("bm25_ms", "BM25"),
+                ("rrf_ms", "RRF"), ("image_fetch_ms", "候选图片读取"), ("rerank_ms", "BLIP 重排序"),
+            ) if field in result.timings
+        }
+        total = result.timings["total_ms"]
     columns = st.columns(3)
-    columns[0].metric("查询编码", f"{result.encode_ms:.1f} ms", help="包含文字分词或图片解码及 CLIP 推理。")
-    columns[1].metric("索引搜索", f"{result.index_ms:.3f} ms", help="FAISS 查询耗时，索引构建和图片加载另计。")
-    columns[2].metric("返回图片", f"{len(result.hits)} / {k}")
-    st.html(f'<p class="vs-meta">{escape(algorithm)} · {escape(detail)}</p>')
+    columns[0].metric("查询耗时", f"{total:.2f} ms", help="模型和索引初始化及结果渲染另计。")
+    columns[1].metric("返回图片", f"{len(hits)} / {k}")
+    columns[2].metric("检索模式", method or "CLIP 图片搜图")
+    st.caption(" · ".join(f"{label} {ms:.2f} ms" for label, ms in timings.items()))
+    description = f"{algorithm} · {detail}" if algorithm else detail
+    st.html(f'<p class="vs-meta">{escape(description)}</p>')
     if preview:
         st.image(preview, caption="查询图片", width=250)
-    if result.excluded:
+    if method is None and result.excluded:
         st.caption(f"已排除 {result.excluded} 张与查询图解码像素完全相同的图库图片。")
-    if len(result.hits) < k:
-        st.info("当前索引的候选集少于所选 Top-K。IVF-Flat 可以增大 nprobe，或切换 Flat 查看整个图库。")
-    if not result.hits:
+    if method == HYBRID:
+        st.caption(f"CLIP 返回 {len(result.candidates)} 张候选 · BM25 返回 {result.lexical_count} 张去重候选")
+    elif method == BLIP:
+        st.caption(f"BLIP 对 {len(result.candidates)} 张 CLIP 候选图计算 ITM 匹配概率。")
+    if len(hits) < k:
+        st.info("当前有效结果少于 Top-K。可调整查询用词，或增加 IVF-Flat 的扫描簇数（nprobe）。")
+    if not hits:
         return
-    records = tuple(hit.record for hit in result.hits)
+    records = tuple(record for record, _, _ in hits)
     try:
         tiles = _tiles(settings.data, key, records)
     except (OSError, ValueError, ImportError) as exc:
         st.error(f"无法从 Parquet 读取结果图片。{exc}")
         return
-    for start in range(0, len(result.hits), 3):
+    label = {BM25: "BM25 分数", HYBRID: "RRF 分数", BLIP: "ITM 匹配概率"}.get(method, "余弦相似度")
+    for start in range(0, len(hits), 3):
         columns = st.columns(3)
-        for offset, (column, hit) in enumerate(zip(columns, result.hits[start:start + 3])):
-            record = hit.record
+        for offset, (column, (record, score, branch)) in enumerate(zip(columns, hits[start:start + 3])):
             with column.container(border=True):
                 st.image(tiles[record.id], use_container_width=True)
                 st.html(
                     '<div class="vs-result">'
                     f'<strong>第 {start + offset + 1} 名</strong>'
-                    f'<span class="vs-score">余弦相似度 {hit.score:.3f}</span></div>'
+                    f'<span class="vs-score">{label} {score:.4f}</span></div>'
                     f'<div class="vs-meta">{escape(record.filename)} · {escape(record.split)}</div>'
                 )
+                if method in (HYBRID, BLIP):
+                    ranks = []
+                    if branch.clip_rank is not None:
+                        ranks.append(f"CLIP 第 {branch.clip_rank} 名（{branch.clip_score:.3f}）")
+                    if branch.bm25_rank is not None:
+                        ranks.append(f"BM25 第 {branch.bm25_rank} 名（{branch.bm25_score:.2f}）")
+                    st.caption(" · ".join(ranks))
                 st.html(f'<p>{escape(record.captions[0])}</p>')
                 with st.expander("五条原始描述"):
                     for caption in record.captions:
@@ -119,20 +160,32 @@ def search_page(settings):
         st.caption("初始化完成后，刷新此页面。可通过 VECTO_DATA 指定已有 Parquet 的位置。")
         return
 
+    mode = st.radio("查询类型", ["文本搜图", "图片搜图"], horizontal=True)
     controls, input_panel = st.columns([1, 2.3], gap="large")
     with controls.container(border=True):
         st.subheader("检索设置")
         selected = st.selectbox("图库", caches, format_func=_label)
         count, key = selected["count"], selected["key"]
-        algorithm = st.selectbox("索引算法", ALGORITHMS)
+        method = st.selectbox("检索模式", MODES) if mode == "文本搜图" else None
+        algorithm = st.selectbox("索引算法", ALGORITHMS) if method != BM25 else None
         k = st.select_slider(
             "Top-K", options=list(range(1, min(24, count) + 1)),
             value=min(9, count), key=f"top-k-{count}",
         )
-        build, query = _options(count, algorithm)
+        build, query = _options(count, algorithm) if algorithm else (None, None)
+        depth, k0, batch_size = DEFAULT_DEPTH, DEFAULT_RRF_K, DEFAULT_BLIP_BATCH
+        if method in (HYBRID, BLIP):
+            depth = st.number_input(
+                "候选数量" if method == BLIP else "每个分支的候选数量",
+                k, min(count, 500), max(k, min(count, DEFAULT_DEPTH)),
+                key=f"depth-{method}-{count}-{k}",
+            )
+        if method == HYBRID:
+            k0 = st.number_input("RRF k₀", 1, 200, DEFAULT_RRF_K)
+        if method == BLIP:
+            batch_size = st.select_slider("BLIP 批量大小", [1, 2, 4, 8, 16, 32], DEFAULT_BLIP_BATCH)
 
     with input_panel.container(border=True):
-        mode = st.radio("查询类型", ["文本搜图", "图片搜图"], horizontal=True)
         path = settings.embeddings / key
         if mode == "文本搜图":
             def set_sample(value):
@@ -150,6 +203,7 @@ def search_page(settings):
                 sample = st.checkbox("使用图库首张图片演示自身排除")
                 submitted = st.form_submit_button("搜索相似图片", type="primary", use_container_width=True)
 
+    result_key = (key, mode, method, build, query, k, depth, k0, batch_size)
     if submitted:
         st.session_state.pop("vecto-result", None)
         try:
@@ -158,18 +212,26 @@ def search_page(settings):
             if mode == "图片搜图" and upload is None and not sample:
                 raise ValueError("请上传图片，或勾选图库样例。")
             with st.spinner("正在准备检索资源并执行查询…"):
-                import faiss
-
-                faiss.omp_set_num_threads(1)
                 bundle = _bundle(path)
-                index = _index(settings.indexes, path, build)
-                encoder = _encoder(settings, repr(selected["model"]))
-                engine = SearchEngine(bundle.records, encoder)
+                index = encoder = None
+                if algorithm:
+                    import faiss
+
+                    faiss.omp_set_num_threads(1)
+                    index = _index(settings.indexes, path, build)
+                    encoder = _encoder(settings, repr(selected["model"]))
                 preview = None
                 if mode == "文本搜图":
-                    result = engine.text(text, index, build, query, k)
+                    bm25 = _bm25(settings.indexes, path) if method in (BM25, HYBRID) else None
+                    reranker = _blip(settings, *blip_options(settings)) if method == BLIP else None
+                    result = TextRetriever(bundle.records, encoder, index, build, query, bm25).search(
+                        text, method, k, depth=depth, k0=k0, reranker=reranker,
+                        load_images=lambda records: fetch_images(settings.data, records),
+                        batch_size=batch_size,
+                    )
                     detail = text.strip()
                 else:
+                    engine = SearchEngine(bundle.records, encoder)
                     if sample:
                         record = bundle.records[0]
                         raw = fetch_images(settings.data, [record])[record.id]
@@ -179,9 +241,9 @@ def search_page(settings):
                         detail = upload.name
                     result = engine.image(raw, index, build, query, k)
                     preview = thumbnail(raw, (420, 270))
-                st.session_state["vecto-result"] = (key, mode, result, algorithm, detail, k, preview)
+                st.session_state["vecto-result"] = (result_key, result, detail, preview)
         except (ImportError, OSError, RuntimeError, ValueError, Image.DecompressionBombError) as exc:
             st.error(f"检索失败。{exc}")
     saved = st.session_state.get("vecto-result")
-    if saved and saved[:2] == (key, mode):
-        _show_hits(settings, key, *saved[2:])
+    if saved and saved[0] == result_key:
+        _show_hits(settings, key, saved[1], _bundle(path).records, method, algorithm, saved[2], k, saved[3])

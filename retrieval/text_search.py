@@ -35,8 +35,13 @@ class TextResult:
 def reciprocal_rank_fusion(semantic, lexical, k0):
     if k0 < 1:
         raise ValueError("RRF k0 必须大于 0")
-    clip = {row: (rank, score) for rank, (row, score) in enumerate(semantic, 1)}
-    bm25 = {row: (rank, score) for rank, (row, score) in enumerate(lexical, 1)}
+    def unique_ranks(branch):
+        ranks = {}
+        for row, score in branch:
+            ranks.setdefault(row, (len(ranks) + 1, score))
+        return ranks
+
+    clip, bm25 = unique_ranks(semantic), unique_ranks(lexical)
     hits = []
     for row in clip.keys() | bm25.keys():
         clip_rank, clip_score = clip.get(row, (None, None))

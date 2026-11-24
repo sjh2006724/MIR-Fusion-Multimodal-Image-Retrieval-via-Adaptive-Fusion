@@ -8,3 +8,8 @@ indexes/
 .model-cache/
 .phase2-work/
 results/.report-*/
+results/.report-*
+results/*.checkpoint
+results/*.lock
+judgments-v2-grounded-val-full (1).csv
+judgments-v2-grounded-val-full.csv

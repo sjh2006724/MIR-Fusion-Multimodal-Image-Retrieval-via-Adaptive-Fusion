@@ -1,0 +1,6 @@
+-r requirements.txt
+scipy>=1.12,<2
+scikit-learn>=1.4,<2
+umap-learn>=0.5.7,<1
+igraph>=0.11,<2
+leidenalg>=0.10,<1

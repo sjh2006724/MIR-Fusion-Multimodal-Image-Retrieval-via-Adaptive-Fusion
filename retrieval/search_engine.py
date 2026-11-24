@@ -50,10 +50,10 @@ class SearchEngine:
         vector = self.encoder.texts([text])
         return self._search(vector, index, build, query, k, set(), perf_counter() - start)
 
-    def image(self, data, index, build, query, k):
+    def image(self, data, index, build, query, k, *, exclude_exact=True):
         start = perf_counter()
         image = decode_image(data)
-        exclude = self.by_digest.get(image_digest(image), set())
+        exclude = self.by_digest.get(image_digest(image), set()) if exclude_exact else set()
         vector = self.encoder.images([image])
         return self._search(vector, index, build, query, k, exclude, perf_counter() - start)
 

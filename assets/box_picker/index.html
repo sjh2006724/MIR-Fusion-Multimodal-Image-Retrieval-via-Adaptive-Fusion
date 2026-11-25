@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<title>框选参考图片</title>
+<style>
+body { margin: 0; color: #dbe7ed; font: 14px system-ui; }
+canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border-radius: 8px; }
+</style>
+<canvas aria-label="拖动矩形框选择图片区域"></canvas>
+<script>
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+let image, source, start, box, width, height;
+function send(type, values = {}) {
+    window.parent.postMessage({isStreamlitMessage: true, type, ...values}, "*");
+}
+function position(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [
+        Math.round(width * Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))),
+        Math.round(height * Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)))
+    ];
+}
+function paint() {
+    if (!image?.complete || !image.naturalWidth) return;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (!box) return;
+    ctx.strokeStyle = "#54dfb9";
+    ctx.fillStyle = "#54dfb930";
+    ctx.lineWidth = 3;
+    const coords = [box[0] / width * canvas.width, box[1] / height * canvas.height,
+        (box[2] - box[0]) / width * canvas.width, (box[3] - box[1]) / height * canvas.height];
+    ctx.fillRect(...coords);
+    ctx.strokeRect(...coords);
+}
+function setBox(point) {
+    box = [Math.min(point[0], start[0]), Math.min(point[1], start[1]),
+        Math.max(point[0], start[0]), Math.max(point[1], start[1])];
+    paint();
+}
+canvas.addEventListener("pointerdown", event => {
+    start = position(event);
+    canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", event => {
+    if (start) setBox(position(event));
+});
+canvas.addEventListener("pointercancel", () => { start = null; });
+canvas.addEventListener("pointerup", event => {
+    if (!start) return;
+    setBox(position(event));
+    start = null;
+    if (box[2] > box[0] && box[3] > box[1]) {
+        send("streamlit:setComponentValue", {value: box, dataType: "json"});
+    }
+});
+window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.data.type !== "streamlit:render") return;
+    const args = event.data.args;
+    width = args.width;
+    height = args.height;
+    if (args.src !== source) {
+        source = args.src;
+        box = args.box;
+        image = new Image();
+        image.onload = () => {
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            paint();
+            resize();
+        };
+        image.src = source;
+    }
+});
+function resize() {
+    send("streamlit:setFrameHeight", {height: Math.ceil(canvas.getBoundingClientRect().height) + 2});
+}
+new ResizeObserver(resize).observe(canvas);
+send("streamlit:componentReady", {apiVersion: 1});
+</script>
+</html>

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "flickr-color-red-umbrella",
+    "label": "Flickr30K 演示 · 从红白外套配色找遮阳伞",
+    "dataset": "Flickr30K",
+    "split": "test",
+    "limit": 96,
+    "reference_id": "test:102617084.jpg",
+    "bbox": [180, 101, 290, 255],
+    "facet": "color",
+    "target_text": "a red and white umbrella",
+    "scene_text": "",
+    "note": "图库小样本中的配色参考。可对比同一张红衣参考图与遮阳伞局部框，定位证据可能为 Unknown。"
+  },
+  {
+    "id": "flickr-color-green-field",
+    "label": "Flickr30K 演示 · 从狗的背景配色找草地上的人",
+    "dataset": "Flickr30K",
+    "split": "test",
+    "limit": 96,
+    "reference_id": "test:1009434119.jpg",
+    "bbox": [100, 186, 340, 306],
+    "facet": "color",
+    "target_text": "a grassy field with people",
+    "scene_text": "",
+    "note": "固定参考框切换目标，比较单模态和联合排序。绿色相近的树林也可能进入视觉结果。"
+  }
+]

@@ -3,6 +3,7 @@
 __pycache__/
 *.py[cod]
 data_flickr30k/
+data_paco/
 embeddings/
 indexes/
 .model-cache/

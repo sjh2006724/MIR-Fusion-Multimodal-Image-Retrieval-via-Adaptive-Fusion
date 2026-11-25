@@ -1,6 +1,16 @@
-# VectoSearch · 跨模态语义图文检索
+# CueLens · 跨品类视觉元素检索
 
-VectoSearch 使用预训练 OpenCLIP ViT-B-32，将 Flickr30K 图片和英文描述编码为同一空间中的向量。文本搜图提供 CLIP、BM25、Hybrid 和 BLIP 重排序四种模式。Streamlit 也支持图片搜图、三种 FAISS 索引和实验图表。
+CueLens 允许用户框选参考照片中的配色、图案或质感，再用英文指定想应用这一元素的目标物品。工作台并排展示文字、视觉和联合结果，可检查匹配对象与局部区域。项目包括 PACO-LVIS 建库和人工标注池评测，并附带可运行的 Flickr30K 小图库演示。 [CueLens 建库与实验说明](cuelens/README.md)
+
+```powershell
+python -m pip install -r requirements.txt
+python -m cuelens.build --dataset flickr --split test --limit 96 --region-cap 2
+python -m streamlit run app.py
+```
+
+## Flickr30K 基础功能
+
+Streamlit 的传统检索入口提供 CLIP、BM25、Hybrid、BLIP 重排序和整图搜索。原有 FAISS 与 Flickr30K 实验可以从「实验与结果分析」中的历史模块打开。下文介绍基础功能的初始化和评测。
 
 ## 安装
 

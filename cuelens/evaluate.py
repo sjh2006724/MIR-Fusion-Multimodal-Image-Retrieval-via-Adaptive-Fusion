@@ -8,8 +8,9 @@ from statistics import mean
 import numpy as np
 
 from config import Settings
+from cuelens.compact_review import CANDIDATES, CUTOFF, PROTOCOL as COMPACT_PROTOCOL
 from cuelens.gallery import Gallery
-from cuelens.metrics import _agreement, quality
+from cuelens.metrics import _agreement, positive_coverage, quality
 from cuelens.search import (
     EARLY, GEO, GLOBAL, IMAGE, JOINT, LATE, REGION_CLIP, REGION_DINO, REWRITE, TEXT, UNBOUND,
     VISUAL_DEFAULTS, Calibration, Query, Search, matches_role,
@@ -51,12 +52,12 @@ def queries(path, gallery, require_review):
         if set(pool) - photos or set(pool) & excluded:
             raise ValueError(f"评测池含图库外图片、参考图或其近重复图片：{item['id']}")
         if require_review:
-            if data.get("stage") != "reviewed" or sum(entry.get("grade") in (1, 2) for entry in pool.values()) < 2:
-                raise ValueError(f"请先人工复核 {item['id']}，至少确认两个正例并标记 reviewed")
+            if data.get("stage") != "reviewed" or not pool:
+                raise ValueError(f"请先完成人工复核并整理 {item['id']} 的候选")
         for entry in pool.values():
             if entry.get("grade") not in (None, 0, 1, 2) or entry.get("joint") not in (None, True, False):
                 raise ValueError(f"非法相关度或联合条件标签：{item['id']}")
-            if len(entry.get("grades", [])) not in (0, 2) or any(v not in (0, 1, 2) for v in entry.get("grades", [])):
+            if len(entry.get("grades", [])) not in (0, 2) or any(v not in (None, 0, 1, 2) for v in entry.get("grades", [])):
                 raise ValueError(f"双人标注需提供两个有效等级：{item['id']}")
     return items
 
@@ -75,8 +76,8 @@ def prepared(search, entries, captioner, compare_appearance=False):
 def annotated_hits(ranking, gallery):
     output = []
     for hit in ranking:
-        box = gallery.regions[hit.object_row].box if hit.object_row is not None else None
-        region = gallery.regions[hit.region_row].box if hit.region_row is not None else None
+        box = hit.object_box or (gallery.regions[hit.object_row].box if hit.object_row is not None else None)
+        region = hit.region_box or (gallery.regions[hit.region_row].box if hit.region_row is not None else None)
         output.append(asdict(hit) | {"image_id": gallery.photos[hit.photo].id, "object_box": box, "region_box": region})
     return output
 
@@ -94,12 +95,17 @@ def averages(rows):
 
 def calibrate(search, workload, depth):
     text_values, scene_values, visual_values = [], [], {}
+    whole_values, clip_values, dino_values = [], [], []
     gallery = search.gallery
     for entry, query, image, features in workload:
         del entry, image
         text, visual = search.candidates(query, features, depth)
         for row in set(text) | set(visual):
             text_values.extend(gallery.vectors["semantic"][gallery.roots[row]] @ features["text"])
+            whole_values.append(gallery.vectors["global"][row] @ features["global_ref"])
+            clip_values.extend(gallery.vectors["semantic"][gallery.roots[row]] @ features["region_ref"])
+            if features.get("dino") is not None:
+                dino_values.extend(gallery.vectors["appearance"][gallery.roots[row]] @ features["dino"])
             if features["scene"] is not None:
                 scene_values.append(gallery.vectors["global"][row] @ features["scene"])
             values = visual_values.setdefault(query.facet, [])
@@ -113,7 +119,10 @@ def calibrate(search, workload, depth):
         return (low, high) if low + 1e-6 < high else default
 
     base = Calibration()
-    common = replace(base, text=bounds(text_values, base.text), scene=bounds(scene_values, base.scene))
+    common = replace(base, text=bounds(text_values, base.text), scene=bounds(scene_values, base.scene),
+                     whole_visual=bounds(whole_values, base.whole_visual),
+                     clip_visual=bounds(clip_values, base.clip_visual),
+                     dino_visual=bounds(dino_values, base.dino_visual))
     by_facet = {facet: bounds(values, VISUAL_DEFAULTS[facet]) for facet, values in visual_values.items()}
     sweeps = []
     for alpha, beta, penalty in ((.5, .3, .25), (.35, .3, .25), (.65, .3, .25),
@@ -140,39 +149,61 @@ def official(args, settings):
         raise ValueError("正式评测需要 PACO-LVIS 官方 val 与 test 图库")
     if set(photo.id for photo in validation.photos) & set(photo.id for photo in test.photos):
         raise ValueError("validation 与 test 图库存在重叠 COCO ID")
-    for field in ("clip", "appearance", "appearance_model", "detector", "feature_version", "protocol", "region_cap"):
-        if validation.info[field] != test.info[field]:
+    for field in ("clip", "appearance", "appearance_model", "detector", "feature_version", "protocol", "region_cap",
+                  "detector_batch", "detector_max_edge"):
+        if validation.info.get(field) != test.info.get(field):
             raise ValueError(f"validation 与 test 的 {field} 特征配置不同")
     dev = queries(args.validation_queries, validation, True)
     tst = queries(args.queries, test, True)
+    dev_meta, test_meta = read_json(args.validation_queries), read_json(args.queries)
+    compact = test_meta.get("review_protocol") == COMPACT_PROTOCOL
+    if dev_meta.get("review_protocol") != test_meta.get("review_protocol"):
+        raise ValueError("开发集与测试集的人工复核协议须一致")
+    if compact and (len(dev) != 3 or len(tst) != 6 or any(
+        len(row["judgments"]) != CANDIDATES for row in (*dev, *tst)
+    )):
+        raise ValueError("小样本协议需要 3 条开发查询、6 条测试查询，每条 8 个复核候选")
+    cutoff = CUTOFF if compact else 10
+    ndcg_key = f"ndcg{cutoff}"
+    protocols = ("fixed",) if compact else ("fixed", "end_to_end")
     encoder, dino, captioner = models(settings, validation, not args.no_caption)
     methods = METHODS + ((REGION_DINO,) if dino else ()) + ((REWRITE,) if captioner else ())
     dev_search, search = Search(validation, encoder, dino), Search(test, encoder, dino)
-    calibration, facets, sweep = calibrate(dev_search, list(prepared(dev_search, dev, None)), args.depth)
+    if compact:
+        calibration, facets, sweep = Calibration(), VISUAL_DEFAULTS, []
+    else:
+        calibration, facets, sweep = calibrate(
+            dev_search, list(prepared(dev_search, dev, None, bool(dino))), args.depth)
     config = {
         "dataset": test.info["dataset"], "split": test.info["split"], "gallery": test.info,
         "validation_key": validation.info["key"], "queries": len(tst), "validation_queries": len(dev),
-        "depth": args.depth, "seed": args.seed, "methods": methods, "index": "Flat",
-        "input_digest": fingerprint({"val": dev, "test": tst}),
+        "depth": CANDIDATES if compact else args.depth, "seed": args.seed, "methods": methods, "index": "Flat",
+        "metric_k": cutoff, "review_protocol": test_meta.get("review_protocol"),
+        "input_digest": fingerprint({"val": dev, "test": tst}), "branch_depth": None if compact else args.depth,
         "device": encoder.device, "threads": args.threads,
         "gpu": encoder.torch.cuda.get_device_name() if encoder.device == "cuda" else None,
         "caption_model": captioner.source if captioner else None,
-        "protocol": test.info["protocol"] + "-human-pool",
+        "protocol": COMPACT_PROTOCOL if compact else test.info["protocol"] + "-human-pool",
         "calibration": asdict(calibration), "visual_bounds": facets,
     }
+    test_rows = {photo.id: row for row, photo in enumerate(test.photos)}
     with Run(settings.results, "cuelens-quality", config, args.output) as run:
         for entry, query, image, features in prepared(search, tst, captioner, bool(dino)):
             adjusted = replace(calibration, visual=facets.get(query.facet, VISUAL_DEFAULTS[query.facet]))
             grouped = {}
-            for protocol in ("fixed", "end_to_end"):
-                rankings, timing = search.run(
-                    query, image, 10, args.depth, adjusted, methods,
-                    fixed=protocol == "fixed", captioner=captioner,
-                    prepared=features if protocol == "fixed" else None,
-                )
+            for protocol in protocols:
+                if compact:
+                    candidates = [test_rows[key] for key in entry["judgments"]]
+                    rankings, timing = search.rank_pool(query, features, candidates, adjusted, methods, cutoff)
+                else:
+                    rankings, timing = search.run(
+                        query, image, cutoff, args.depth, adjusted, methods,
+                        fixed=protocol == "fixed", captioner=captioner,
+                        prepared=features if protocol == "fixed" else None,
+                    )
                 raw = {method: annotated_hits(ranking, test) for method, ranking in rankings.items()}
                 grouped[protocol] = {"rankings": raw, "timing": timing, "scores": {
-                    method: quality(hits, entry["judgments"]) for method, hits in raw.items()
+                    method: quality(hits, entry["judgments"], cutoff) for method, hits in raw.items()
                 }}
             run.add(entry["id"], query=entry, cross_category=not matches_role(
                 entry["reference_category"], entry["target_text"]), comparisons=grouped)
@@ -189,21 +220,24 @@ def official(args, settings):
             if subset:
                 summaries[group] = {protocol: {method: averages([
                     row["comparisons"][protocol]["scores"][method] for row in subset
-                ]) for method in methods} for protocol in ("fixed", "end_to_end")}
-        strongest = max((TEXT, IMAGE), key=lambda method: summaries["全部"]["fixed"][method]["ndcg10"] or 0)
-        deltas = {row["id"]: row["comparisons"]["fixed"]["scores"][JOINT]["ndcg10"] -
-                  row["comparisons"]["fixed"]["scores"][strongest]["ndcg10"] for row in rows
-                  if row["comparisons"]["fixed"]["scores"][JOINT]["ndcg10"] is not None and
-                  row["comparisons"]["fixed"]["scores"][strongest]["ndcg10"] is not None}
+                ]) for method in methods} for protocol in protocols}
+        strongest = max((TEXT, IMAGE), key=lambda method: summaries["全部"]["fixed"][method][ndcg_key] or 0)
+        deltas = {row["id"]: row["comparisons"]["fixed"]["scores"][JOINT][ndcg_key] -
+                  row["comparisons"]["fixed"]["scores"][strongest][ndcg_key] for row in rows
+                  if row["comparisons"]["fixed"]["scores"][JOINT][ndcg_key] is not None and
+                  row["comparisons"]["fixed"]["scores"][strongest][ndcg_key] is not None}
         official_models = captioner is not None and dino is not None and test.info["protocol"] == "detected-objects"
+        latency_protocol = "fixed" if compact else "end_to_end"
+        stages = ("rank_ms",) if compact else ("total_ms", "recall_ms")
         run.finish(
             status="completed" if official_models else "partial", summaries=summaries, validation_sweep=sweep,
             sample_count=len(rows), groups={name: len(subset) for name, subset in selectors.items()},
-            strongest_single=strongest, paired_ndcg10=deltas,
+            strongest_single=strongest, **{f"paired_{ndcg_key}": deltas},
             agreement=_agreement(tst), validation_agreement=_agreement(dev),
             pool_size=sum(len(q["judgments"]) for q in tst),
-            latency={stage: duration_stats([r["comparisons"]["end_to_end"]["timing"][stage] for r in rows])
-                     for stage in ("total_ms", "recall_ms")},
+            positive_coverage={"val": positive_coverage(dev), "test": positive_coverage(tst)},
+            latency={stage: duration_stats([row["comparisons"][latency_protocol]["timing"][stage] for row in rows])
+                     for stage in stages},
         )
 
 
@@ -215,6 +249,7 @@ def pool(args, settings):
     methods = METHODS + ((REGION_DINO,) if dino else ()) + ((REWRITE,) if captioner else ())
     for entry, query, image, features in prepared(search, entries, captioner, bool(dino)):
         candidates = set(entry.get("coarse_candidates", [])) | set(entry.get("independent_candidates", []))
+        candidates.update(item for values in entry.get("hard_candidates", {}).values() for item in values)
         evidence = {}
         for fixed in (True, False):
             rankings, _ = search.run(query, image, 10, args.depth, methods=methods, fixed=fixed, prepared=features)

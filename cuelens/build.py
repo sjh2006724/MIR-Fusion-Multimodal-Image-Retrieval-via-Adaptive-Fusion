@@ -1,6 +1,8 @@
 import argparse
 import os
+from contextlib import nullcontext
 from dataclasses import asdict
+from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -8,23 +10,23 @@ from time import perf_counter
 import numpy as np
 from filelock import FileLock
 
-from config import Settings
+from config import ROOT, Settings
 from constraints.grounder import GroundingDino, model_identity
 from cuelens.features import DinoFeatures, crop, describe
-from cuelens.gallery import Photo, save_gallery
+from cuelens.gallery import CUE_ALGORITHMS, Photo, save_gallery
 from cuelens.paco import Paco
 from cuelens.regions import propose
 from evaluation.runs import atomic_json, now, provenance
 from models.clip_encoder import ClipEncoder
 from retrieval.index_builder import ALGORITHMS
-from utils.cache import fingerprint
+from utils.cache import fingerprint, read_json
 from utils.data_loader import Flickr30k, decode_image
 
 DINO_SOURCE = "facebook/dinov2-small"
 
 
-def _paco_samples(dataset, root, limit):
-    for item in dataset.images(root, limit):
+def _paco_samples(selected, root):
+    for item in selected:
         image = decode_image(item.file.read_bytes())
         yield Photo(item.id, *image.size, file=item.file.relative_to(root).as_posix()), image
 
@@ -35,10 +37,37 @@ def _flickr_samples(dataset, limit):
             yield Photo(record.id, *image.size, parquet=asdict(record) | {"captions": []}), image
 
 
-def _detect(detector, image, vocabulary):
-    # Short prompts keep the complete fixed vocabulary inside the tokenizer's context.
-    for offset in range(0, len(vocabulary), 15):
-        yield from detector.infer_phrase(image, ". ".join(vocabulary[offset:offset + 15]) + ".")
+def _detected_samples(samples, detector, vocabulary, batch_size, max_edge):
+    if detector is None:
+        for photo, image in samples:
+            yield photo, image, []
+        return
+    detector._load()
+    detector.processor.image_processor.size = {"shortest_edge": max_edge * 2 // 3, "longest_edge": max_edge}
+    tokenizer = detector.processor.tokenizer
+    limit = detector.model.config.max_text_len
+    prompts, terms = [], []
+    for term in vocabulary:
+        trial = ". ".join([*terms, term]) + "."
+        if terms and len(tokenizer(trial)["input_ids"]) > limit:
+            prompts.append(". ".join(terms) + ".")
+            terms = []
+        terms.append(term)
+    if terms:
+        prompts.append(". ".join(terms) + ".")
+    pending = iter(samples)
+    while batch := list(islice(pending, batch_size)):
+        images = [image for _, image in batch]
+        all_boxes = [[] for _ in batch]
+        for prompt in prompts:
+            autocast = (detector.torch.autocast("cuda", dtype=detector.torch.float16)
+                        if detector.device == "cuda" else nullcontext())
+            with autocast:
+                batch_boxes = detector.infer_batch(images, prompt)
+            for boxes, detected in zip(all_boxes, batch_boxes, strict=True):
+                boxes.extend(detected)
+        for (photo, image), boxes in zip(batch, all_boxes, strict=True):
+            yield photo, image, boxes
 
 
 def build(settings, args):
@@ -55,10 +84,13 @@ def build(settings, args):
         if not args.annotations or not args.images or args.split not in ("train", "val", "test"):
             raise ValueError("PACO-LVIS 需要 --annotations、--images 和官方 train/val/test 划分")
         paco = Paco(args.annotations, args.split)
-        selected = list(paco.images(root, args.limit))
+        image_list = read_json(args.image_list) if args.image_list else None
+        if image_list and (image_list["split"] != args.split or image_list["annotations_sha256"] != paco.signature()):
+            raise ValueError("图库清单与 PACO 标注或划分不一致")
+        selected = list(paco.images(root, args.limit, image_list["image_ids"] if image_list is not None else None))
         if not selected:
             raise ValueError("PACO 图库为空")
-        samples = _paco_samples(paco, root, args.limit)
+        samples = _paco_samples(selected, root)
         vocabulary = paco.object_names()
         if not vocabulary and not args.grid:
             raise ValueError("PACO 标注缺少对象类别词表")
@@ -67,6 +99,7 @@ def build(settings, args):
         name = "PACO-LVIS"
         signature = {
             "annotations": paco.signature(),
+            "image_selection": image_list,
             "images": fingerprint({"files": [[item.id, item.file.stat().st_size, item.file.stat().st_mtime_ns]
                                              for item in selected]}),
         }
@@ -82,12 +115,15 @@ def build(settings, args):
         appearance_source, settings.model_cache, ("model.safetensors", "pytorch_model.bin")
     )
     info = {
-        "dataset": name, "split": args.split, "limit": args.limit, "image_root": str(root), "source": signature,
+        "dataset": name, "split": args.split, "limit": args.limit,
+        "image_root": root.relative_to(ROOT).as_posix() if root.is_relative_to(ROOT) else str(root), "source": signature,
         "clip": settings.model_key(), "appearance": appearance_source, "appearance_model": appearance_identity,
         "proposals": "Grounding DINO + 多尺度子窗口" if detector else "网格候选 + 多尺度子窗口",
         "detector": detector.identity if detector else None, "vocabulary": vocabulary,
         "protocol": "detected-objects" if detector else "grid-proposals",
-        "region_cap": args.region_cap, "feature_version": 1,
+        "region_cap": args.region_cap, "feature_version": 3,
+        "detector_batch": args.detector_batch if detector else None,
+        "detector_max_edge": args.detector_max_edge if detector else None,
     }
     key = fingerprint(info | {"version": 1, "algorithms": args.algorithms})
     target = settings.indexes / "cuelens" / f"{args.dataset}-{args.split}-{key}"
@@ -102,10 +138,12 @@ def build(settings, args):
         photos, regions = [], []
         global_vectors, semantic, color, pattern, external = [], [], [], [], []
         whole_batch, crops = [], []
-        for photo, image in samples:
+        for photo, image, detections in _detected_samples(
+            samples, detector, vocabulary, args.detector_batch, args.detector_max_edge
+        ):
             current = propose(
                 image, len(photos), len(regions),
-                _detect(detector, image, vocabulary) if detector else (), args.region_cap,
+                detections, args.region_cap,
             )
             photos.append(photo)
             regions.extend(current)
@@ -163,17 +201,21 @@ def main():
     parser.add_argument("--split", choices=("train", "val", "test"), default="test")
     parser.add_argument("--annotations", type=Path)
     parser.add_argument("--images", type=Path)
+    parser.add_argument("--image-list", type=Path, help="使用下载器生成的固定 PACO 子集清单")
     parser.add_argument("--limit", type=int, help="按 ID 取固定图库子集")
     parser.add_argument("--appearance", help="DINOv2 模型 ID 或本地路径，clip 使用区域 CLIP 代理")
     parser.add_argument("--grid", action="store_true", help="用网格区域进行诊断")
     parser.add_argument("--region-cap", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=24)
+    parser.add_argument("--detector-batch", type=int, default=3)
+    parser.add_argument("--detector-max-edge", type=int, default=768)
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--algorithms", nargs="+", choices=ALGORITHMS, default=list(ALGORITHMS))
+    parser.add_argument("--algorithms", nargs="+", choices=CUE_ALGORITHMS, default=list(ALGORITHMS))
     parser.add_argument("--coverage-only", type=Path, help="只统计标注覆盖并写入指定 JSON")
     args = parser.parse_args()
     args.appearance = args.appearance or (DINO_SOURCE if args.dataset == "paco" else "clip")
-    if min(args.batch_size, args.region_cap, args.threads) < 1 or (args.limit is not None and args.limit < 1):
+    if (min(args.batch_size, args.detector_batch, args.region_cap, args.threads) < 1
+            or args.detector_max_edge < 128 or (args.limit is not None and args.limit < 1)):
         parser.error("批量、区域上限、线程和图库图片数必须为正数")
     try:
         if args.coverage_only:

@@ -1,0 +1,145 @@
+{
+  "pool": "e8f953089ac06f8330fc",
+  "role": "secondary",
+  "reviewer": "R2",
+  "judgments": {
+    "test-003": {
+      "168948": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "523322": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      }
+    },
+    "test-005": {
+      "20291": {
+        "grade": 1,
+        "joint": true,
+        "attribute_grade": 1,
+        "hard_negative": null,
+        "boxes": [
+          [
+            34,
+            120,
+            427,
+            501
+          ]
+        ]
+      },
+      "222118": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "text",
+        "boxes": []
+      }
+    },
+    "test-001": {
+      "42314": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            174,
+            389,
+            373,
+            640
+          ]
+        ]
+      },
+      "255529": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "visual",
+        "boxes": []
+      }
+    },
+    "test-004": {
+      "247680": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            164,
+            155,
+            352,
+            295
+          ]
+        ]
+      },
+      "460916": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "text",
+        "boxes": []
+      }
+    },
+    "test-030": {
+      "378659": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            121,
+            182,
+            551,
+            431
+          ]
+        ]
+      },
+      "506258": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            10,
+            75,
+            640,
+            266
+          ]
+        ]
+      }
+    },
+    "test-020": {
+      "211254": {
+        "grade": 1,
+        "joint": true,
+        "attribute_grade": 1,
+        "hard_negative": null,
+        "boxes": [
+          [
+            23,
+            10,
+            500,
+            205
+          ]
+        ]
+      },
+      "282456": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "text",
+        "boxes": []
+      }
+    }
+  }
+}

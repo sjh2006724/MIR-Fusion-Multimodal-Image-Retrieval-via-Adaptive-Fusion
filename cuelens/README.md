@@ -14,32 +14,45 @@ python -m streamlit run app.py
 
 ## PACO-LVIS 图库
 
-1. 从 PACO 官方项目获取静态图像子集的 train、val、test JSON。将 JSON 放入 `data_paco/annotations/`，并把对应原图放入 `data_paco/images/` 下的 COCO 子目录。构建器支持 `file_name`、`coco_url` 及 COCO 标准子目录。 [官方数据说明](https://github.com/facebookresearch/paco/blob/main/docs/PACO_DATASET.md)
-2. 用 `--coverage-only` 统计属性与类别覆盖，再根据真实样本确认图库范围。以下 JSON 文件名按实际下载文件调整。
-3. 使用 Grounding DINO 定位对象。它使用类别词表，图库的人工框、mask、类别和属性留给评测。对象内部补充固定多尺度窗口。综合外观使用 DINOv2 的 CLS 与 Patch 均值向量。两种预训练模型可从 Hugging Face 下载，也可用 `VECTO_GROUNDING_MODEL` 和 `--appearance` 指向对应的本地目录。
+1. 从官方 PACO-LVIS 归档提取 val 和 test JSON，校验归档 SHA-256 为 `02ac4edb22c251e07853e6231d69aec3fad0a180f03de2f8c880650322debc80`。图片下载器按种子固定抽样，通过 COCO 官方 S3 读取原图并保存选图清单。[官方归档说明](https://github.com/facebookresearch/paco#dataset-setup)
+2. Grounding DINO 使用固定类别词表定位对象，图库的人工框、mask、逐图类别和属性用于覆盖统计及评测。检测框内部使用多尺度子窗口。DINOv2 综合外观使用 CLS 与 Patch 均值。颜色以 Lab 边缘背景对比估计前景，再提取 HSV 直方图。纹理可选择同时考虑配色。第二张参考图在同一父对象内匹配。
+3. 开发与测试使用相同的检测分辨率、对象上限和特征配置。该配置会写入图库清单和实验 JSON。
 
 ~~~powershell
-python -m cuelens.build --split val --annotations data_paco/annotations/paco_lvis_v1_val.json --coverage-only results/paco-val-coverage.json
-python -m cuelens.build --split val --annotations data_paco/annotations/paco_lvis_v1_val.json --images data_paco/images --limit 1000
-python -m cuelens.build --split test --annotations data_paco/annotations/paco_lvis_v1_test.json --images data_paco/images --limit 1000
+foreach ($split in 'val','test') {
+  $ann = "data_paco/annotations/paco_lvis_v1_$split.json"
+  $list = "data_paco/$split-1000-images.json"
+  python -m cuelens.download_paco --split $split --annotations $ann --images data_paco/images --output $list --limit 1000
+  python -m cuelens.build --split $split --annotations $ann --images data_paco/images --image-list $list --region-cap 4 --detector-batch 4 --detector-max-edge 576 --batch-size 32 --algorithms Flat IVF-Flat HNSW IVF-PQ
+}
 ~~~
 
-建库输出的目录用于以下命令。默认使用 CPU 或自动选择 CUDA，具体由 `VECTO_DEVICE` 控制。Grounding DINO 可单独使用 `VECTO_GROUNDING_DEVICE`。各向量空间单独持久化 Flat、IVF-Flat 与 HNSW。运行 `--grid --appearance clip` 可以检查数据流程，报告会记录网格协议与外观代理。
+建库输出的目录用于以下命令。设备由 `VECTO_DEVICE` 指定，Grounding DINO 可通过 `VECTO_GROUNDING_DEVICE` 单独配置。`VECTO_GROUNDING_MODEL` 和 `--appearance` 可指向本地权重目录。各向量空间独立持久化 FAISS 索引。小规模网格诊断可使用 `--grid --appearance clip`，它会在报告中记录为单独的协议。
 
 ## E1 与 E2 质量评测
 
-先为 val、test 分别生成查询草案和共同标注池。草案按颜色、纹理和外观分层，保留同类别控制组。属性标签只用于提议粗粒度候选。脚本排除参考图和图库里 pHash 距离小于等于 6 的近重复图。共同标注池合并多方法候选、属性标注筛出的候选和独立抽样。
+当前先复核小样本 pilot，共 3 条开发查询和 6 条测试查询，每条 8 个候选。主审 72 项，第二位独立抽查 18 项。打开 [开发主审](../data_paco/review-val-compact/primary.html)、[开发复审](../data_paco/review-val-compact/secondary.html)、[测试主审](../data_paco/review-test-compact/primary.html) 或 [测试复审](../data_paco/review-test-compact/secondary.html)。四份导出分别对应两个划分和两个角色。合并时使用 `val-compact-pool.json`、`test-compact-pool.json`，将结果传给下面的评测命令。各方法在同一组 8 个候选上比较前 3 名，使用预设融合权重。结果用于小样本排序诊断。
+
+开发题 `val-005` 和 `val-013` 已修订。两题提供带框的参考原图。复核人用原来的浏览器和页面地址重新载入，可沿用已保存的 `val-015` 判定。修订后的开发集导出文件名以 `-r2.json` 结尾。
+
+测试集 6 题已修订，每种属性仍有一条跨类别查询和一条同类别对照。参考区域和带框原图同时显示。测试复核页面更新后，请使用新版题目重新判断，导出文件名以 `-r2.json` 结尾。修订发生在正式人工评分和方法比较之前。
+
+按划分复现小样本包时，运行 `python -m cuelens.compact_review --split val` 或 `python -m cuelens.compact_review --split test`。
+
+完整候选池包含 20 条开发查询和 30 条测试查询，按颜色、纹理和外观分层并保留同类别控制组。PACO 属性只用于提议候选。脚本排除参考图和图库里 pHash 距离小于等于 6 的项目。共同标注池合并不同方法的 Top-10、独立抽样和根据属性提议的正例及困难负例。
 
 ~~~powershell
 $valGallery = Get-ChildItem indexes/cuelens -Directory -Filter 'paco-val-*' | Select-Object -First 1 -ExpandProperty FullName
 $testGallery = Get-ChildItem indexes/cuelens -Directory -Filter 'paco-test-*' | Select-Object -First 1 -ExpandProperty FullName
 python -m cuelens.pilot --gallery $valGallery --annotations data_paco/annotations/paco_lvis_v1_val.json --output data_paco/val-draft.json
 python -m cuelens.pilot --gallery $testGallery --annotations data_paco/annotations/paco_lvis_v1_test.json --output data_paco/test-draft.json
-python -m cuelens.evaluate --gallery $valGallery --queries data_paco/val-draft.json --prepare-pool --output data_paco/val-review.json
-python -m cuelens.evaluate --gallery $testGallery --queries data_paco/test-draft.json --prepare-pool --output data_paco/test-review.json
+python -m cuelens.evaluate --gallery $valGallery --queries data_paco/val-draft.json --prepare-pool --output data_paco/val-pool.json
+python -m cuelens.evaluate --gallery $testGallery --queries data_paco/test-draft.json --prepare-pool --output data_paco/test-pool.json
+python -m cuelens.review export --gallery $valGallery --pool data_paco/val-pool.json --output data_paco/review-val
+python -m cuelens.review export --gallery $testGallery --pool data_paco/test-pool.json --output data_paco/review-test
 ~~~
 
-按图片 ID 在每条查询的 `judgments` 中填写复核结果。
+用浏览器打开各划分复核目录的 `primary.html` 和 `secondary.html`，并把 `images/` 与 HTML 放在同一目录。第一位复核人核对全部候选，第二位独立核对每条查询固定抽样的 20% 候选。两人使用不同代号。页面随机化候选顺序，隐藏算法、排名和预筛信息，自动保存填写进度。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -50,10 +63,14 @@ python -m cuelens.evaluate --gallery $testGallery --queries data_paco/test-draft
 | `boxes` | 人工核对的对象框列表，使用原图像素 xyxy |
 | `grades` | 双人复核时填两名标注员各自的等级，最终等级写入 `grade` |
 
-每条查询至少确认两个正例，再将文件的 `stage` 改为 `reviewed`。评测在 val 上选校准区间和融合参数，在 test 上报告共同候选排序、端到端排序和逐查询差值。Precision、nDCG 和 Recall 对应人工标注池，Unknown 比例单独列出。标注员抽样双评时，报告附一致率与 Cohen κ。
+两人导出后合并 JSON。若存在分歧，脚本导出只含分歧项的仲裁页面，仲裁后在合并命令中追加 `--adjudication` 指定其导出。评测在 val 上选校准区间和融合参数，在 test 上报告共同候选排序、端到端排序、逐查询差值和一致性。保留正例稀少的查询，记录每条查询的正例数。零正例的 nDCG 和 Recall 标记为未定义，Unknown 不进入相关度分母。
 
 ~~~powershell
-python -m cuelens.evaluate --gallery $testGallery --queries data_paco/test-review.json --validation-gallery $valGallery --validation-queries data_paco/val-review.json
+$primary = "path/to/cuelens-val-primary.json"
+$secondary = "path/to/cuelens-val-secondary.json"
+python -m cuelens.review merge --gallery $valGallery --pool data_paco/val-pool.json --primary $primary --secondary $secondary --output data_paco/val-reviewed.json
+# 使用测试图库、test-pool.json 和测试复核文件执行同样的合并
+python -m cuelens.evaluate --gallery $testGallery --queries data_paco/test-reviewed.json --validation-gallery $valGallery --validation-queries data_paco/val-reviewed.json
 ~~~
 
 Caption Rewrite 复用预训练 BLIP Captioner，可通过 `VECTO_CAPTION_MODEL` 指向本地目录。无法取得该模型时，`--no-caption` 可评测其余方法，报告状态为部分完成。
@@ -65,4 +82,4 @@ $gallery = Get-ChildItem indexes/cuelens -Directory -Filter 'flickr-test-*' | Se
 python -m cuelens.efficiency --gallery $gallery --query-count 12 --depth 10 30 50
 ~~~
 
-E3 记录索引构建耗时、大小、ANN Recall@10、P50/P95 和串行 QPS。索引子实验固定向量空间和查询，按图库规模比较。完整流水线从已解码参考图开始计时，包含查询编码、召回和排序。传入 `--queries data_paco/test-review.json` 和对应 PACO 图库后，还会统计人工标注池候选召回率。报告与逐查询文件位于 `results/`，可从实验页下载。
+E3 记录索引构建耗时、序列化大小、完整索引的独立进程 RSS 增量、ANN Recall@10、P50/P95 和串行 QPS。ANN 子实验复用相同的查询向量并比较图库规模。流水线计时从已解码的参考图开始，包含查询编码、召回和排序。用 `--queries data_paco/test-draft.json` 在真实 pilot 查询上测效率，候选召回率仍待人工复核。换用 `test-reviewed.json` 后可计算标注池候选召回率。报告和逐查询数据可从实验页下载。

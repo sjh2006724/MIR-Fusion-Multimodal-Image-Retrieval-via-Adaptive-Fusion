@@ -1,4 +1,6 @@
 import argparse
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
@@ -7,12 +9,14 @@ import faiss
 import numpy as np
 
 from config import Settings
+from cuelens.compact_review import PROTOCOL as COMPACT_PROTOCOL
 from cuelens.evaluate import models, prepared, queries
 from cuelens.features import FACETS
-from cuelens.gallery import Gallery, SPACES, build_options
+from cuelens.gallery import Gallery, SPACES, build_options, build_space_index
 from cuelens.search import JOINT, Query, Search
 from evaluation.runs import Run, duration_stats
 from retrieval.index_builder import ALGORITHMS, QueryOptions, build_index, query_parameters
+from utils.cache import read_json
 from utils.data_loader import decode_image
 
 
@@ -43,8 +47,11 @@ def benchmark(gallery, args, settings):
     engine = Search(gallery, encoder, appearance)
     sample = rng.choice(len(gallery.photos), min(args.query_count, len(gallery.photos)), replace=False)
     workloads = []
+    query_meta = read_json(args.queries) if args.queries else {}
+    reviewed = query_meta.get("stage") == "reviewed"
+    compact = query_meta.get("review_protocol") == COMPACT_PROTOCOL
     if args.queries:
-        workload = queries(args.queries, gallery, True)
+        workload = queries(args.queries, gallery, reviewed)
         for record, query, image, features in prepared(engine, workload, None):
             workloads.append((record["id"], query, image, features, record["judgments"]))
     else:
@@ -57,7 +64,9 @@ def benchmark(gallery, args, settings):
             workloads.append((photo.id, query, image, engine.features(query, image), {}))
     config = {
         "dataset": gallery.info["dataset"], "split": gallery.info["split"], "gallery": gallery.info,
-        "protocol": "human-pool-efficiency" if args.queries else "unlabeled-efficiency",
+        "protocol": "compact-human-pool-efficiency" if reviewed and compact else
+                    "human-pool-efficiency" if reviewed else
+                    "pilot-unlabeled-efficiency" if args.queries else "unlabeled-efficiency",
         "seed": args.seed, "queries": len(workloads), "threads": args.threads, "device": encoder.device,
         "gpu": torch.cuda.get_device_name() if encoder.device == "cuda" else None, "depths": args.depth,
         "target": None if args.queries else args.target,
@@ -78,17 +87,19 @@ def benchmark(gallery, args, settings):
                 build = build_options("Flat", count)
                 flat = build_index(matrix[:count], build)
                 _, exact = flat.search(features, min(10, count))
-                for algorithm in ALGORITHMS:
+                for algorithm in gallery.info["algorithms"]:
+                    if algorithm == "IVF-PQ" and count < 78:
+                        continue
                     options = build_options(algorithm, count)
                     started = perf_counter()
-                    index = build_index(matrix[:count], options)
+                    index = build_space_index(matrix[:count], options)
                     build_ms = elapsed(started)
                     recall, timings = _profile(index, options, features, exact)
                     run.add(f"{space}/{image_count}/{algorithm}", group="ann", space=space, algorithm=algorithm,
                             images=image_count, vectors=count, query_count=len(features), ann_recall10=recall,
                             p50_ms=timings["p50_ms"], p95_ms=timings["p95_ms"],
                             build_ms=build_ms, bytes=faiss.serialize_index(index).nbytes)
-        for algorithm in ALGORITHMS:
+        for algorithm in gallery.info["algorithms"]:
             indexes = {space: faiss.read_index(str(gallery.path / f"{space}-{algorithm}.faiss")) for space in SPACES}
             search = Search(replace(gallery, indexes=indexes), encoder, appearance, algorithm)
             for depth in args.depth:
@@ -108,15 +119,23 @@ def benchmark(gallery, args, settings):
                         qps=len(rows) * 1000 / sum(row["total_ms"] for row in rows),
                         candidate_recall=float(np.mean(values)) if values else None,
                         queries=rows)
+        for space in SPACES:
+            for algorithm in gallery.info["algorithms"]:
+                path = gallery.path / f"{space}-{algorithm}.faiss"
+                probe = subprocess.run([sys.executable, "-B", "-m", "evaluation.index_memory", str(path)],
+                                       capture_output=True, text=True)
+                run.add(f"rss/{space}/{algorithm}", group="memory", space=space, algorithm=algorithm,
+                        rss_bytes=int(probe.stdout.strip()) if probe.returncode == 0 else None,
+                        bytes=path.stat().st_size)
         report = list(run.rows.values())
-        run.finish(status="completed" if args.queries else "partial", sample_count=len(workloads),
+        run.finish(status="completed" if reviewed else "partial", sample_count=len(workloads),
                    summaries=[{k: v for k, v in row.items() if k != "queries"} for row in report])
 
 
 def main():
     parser = argparse.ArgumentParser(description="E3 多粒度 FAISS 效率、ANN Recall 与流水线延迟")
     parser.add_argument("--gallery", type=Path, required=True)
-    parser.add_argument("--queries", type=Path, help="人工复核查询集，可测标注池候选召回")
+    parser.add_argument("--queries", type=Path, help="真实 pilot 查询，人工复核后可测标注池候选召回")
     parser.add_argument("--query-count", type=int, default=12)
     parser.add_argument("--depth", type=int, nargs="+", default=[10, 30, 50])
     parser.add_argument("--threads", type=int, default=4)

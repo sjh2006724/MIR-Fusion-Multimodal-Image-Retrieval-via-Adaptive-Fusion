@@ -10,7 +10,7 @@ from cuelens.features import crop, describe
 from cuelens.metrics import quality
 from cuelens.paco import Paco
 from cuelens.regions import propose
-from cuelens.search import JOINT, UNBOUND, Calibration, Query, Search
+from cuelens.search import IMAGE, JOINT, REWRITE, TEXT, UNBOUND, Calibration, Query, Search
 from evaluation.runs import atomic_json
 
 
@@ -53,6 +53,36 @@ class CueLensTests(unittest.TestCase):
         self.assertEqual(score["precision10_judged"], 1)
         self.assertAlmostEqual(score["unknown_rate"], 2 / 3)
         self.assertEqual(score["pool_recall10"], .5)
+
+    def test_caption_rewrite_uses_own_recall_and_joins_fixed_pool(self):
+        engine = Search(None, None)
+        engine.candidates = lambda *args: ([0], [1])
+        engine.rewrite_candidates = lambda *args: [2]
+        engine._rank = lambda q, features, methods, candidates, *args: {method: candidates for method in methods}
+        query = Query((0, 0, 10, 10), "color", "a handbag")
+        methods = (TEXT, IMAGE, REWRITE, JOINT)
+        ranked, _ = engine.run(query, None, k=1, depth=1, methods=methods, prepared={})
+        self.assertEqual(ranked, {TEXT: [0], IMAGE: [1], REWRITE: [2], JOINT: [0, 1]})
+        fixed, _ = engine.run(query, None, k=1, depth=1, methods=methods, fixed=True, prepared={})
+        self.assertEqual(fixed, dict.fromkeys(methods, [0, 1, 2]))
+
+    def test_low_confidence_target_and_second_reference_use_parent_binding(self):
+        candidate = SimpleNamespace(label="handbag", confidence=.26)
+        gallery = SimpleNamespace(
+            vectors={"semantic": np.array([[1., 0], [1., 0], [1., 0]]),
+                     "global": np.array([[1., 0], [1., 0]]),
+                     "color": np.array([[1., 0], [0., 1.], [.8, .6]]),
+                     "pattern": np.array([[0., 1.], [1., 0], [.9, .4]])},
+            regions=[candidate] * 3, roots=[[0, 1], [2]], children={0: [0], 1: [1], 2: [2]},
+            info={"vocabulary": ["handbag"]},
+        )
+        query = Query((0, 0, 10, 10), "color", "a handbag", extra_box=(0, 0, 10, 10), extra_facet="pattern")
+        features = {key: np.array([1., 0]) for key in ("text", "attribute", "region_ref", "extra_attribute")}
+        features["scene"] = None
+        result = Search(gallery, None)._rank(query, features, (JOINT,), [0, 1], Calibration(), [], [], 2)[JOINT]
+        self.assertEqual(result[0].photo, 1)
+        self.assertEqual(result[0].extra_region_row, 2)
+        self.assertEqual(result[0].status, "Unknown")
 
     def test_paco_reads_object_and_part_coverage(self):
         with TemporaryDirectory() as root:

@@ -5,14 +5,18 @@ from time import perf_counter
 
 import faiss
 import numpy as np
+from filelock import FileLock
 
+from config import ROOT
 from cuelens.regions import Region
-from retrieval.index_builder import BuildOptions, build_index, default_nlist
+from evaluation.runs import atomic_json
+from retrieval.index_builder import ALGORITHMS, BuildOptions, build_index, default_nlist, empty_index
 from utils.cache import read_json
 from utils.data_loader import Record, fetch_images
 
 SPACES = ("global", "semantic", "color", "pattern", "appearance")
 VERSION = 1
+CUE_ALGORITHMS = (*ALGORITHMS, "IVF-PQ")
 
 
 @dataclass(frozen=True)
@@ -25,9 +29,33 @@ class Photo:
 
 
 def build_options(name, size):
-    return BuildOptions(name, nlist=default_nlist(size)) if name == "IVF-Flat" else (
+    return BuildOptions(name, nlist=default_nlist(size)) if name in ("IVF-Flat", "IVF-PQ") else (
         BuildOptions(name, m=16, ef_construction=80) if name == "HNSW" else BuildOptions(name)
     )
+
+
+def build_space_index(matrix, options):
+    if options.algorithm != "IVF-PQ":
+        return build_index(matrix, options)
+    dimension = matrix.shape[1]
+    subquantizers = next(m for m in range(min(16, dimension), 0, -1) if dimension % m == 0)
+    bits = min(4, (len(matrix) // 39).bit_length() - 1)
+    index = empty_index(dimension, options, matrix, pq_m=subquantizers, nbits=bits)
+    index.add(np.ascontiguousarray(matrix, dtype=np.float32))
+    return index
+
+
+def add_algorithm(path, algorithm):
+    with FileLock(str(path) + ".lock"):
+        gallery = Gallery.load(path, None)
+        if algorithm in gallery.info["algorithms"]:
+            return
+        index_sizes, index_build_ms = _write_indexes(path, gallery.vectors, (algorithm,))
+        for space in gallery.vectors:
+            gallery.info["index_bytes"][space].update(index_sizes[space])
+            gallery.info["index_build_ms"][space].update(index_build_ms[space])
+        gallery.info["algorithms"].append(algorithm)
+        atomic_json(path / "manifest.json", gallery.info)
 
 
 @dataclass
@@ -77,7 +105,7 @@ class Gallery:
         return cls(path, info, photos, regions, vectors, indexes, roots, children)
 
     def raw(self, photo):
-        return read_photo(Path(self.info["image_root"]), photo)
+        return read_photo((ROOT / self.info["image_root"]).resolve(), photo)
 
 
 def read_photo(root, photo):
@@ -90,22 +118,28 @@ def read_photo(root, photo):
     return fetch_images(root, [record])[record.id]
 
 
-def save_gallery(path, info, photos, regions, vectors, algorithms):
-    dimensions = {}
+def _write_indexes(path, vectors, algorithms):
     index_sizes = {}
     index_build_ms = {}
     for space, matrix in vectors.items():
-        dimensions[space] = matrix.shape[1]
-        np.save(path / f"{space}.npy", matrix, allow_pickle=False)
         index_sizes[space] = {}
         index_build_ms[space] = {}
         for name in algorithms:
             start = perf_counter()
-            index = build_index(matrix, build_options(name, len(matrix)))
+            index = build_space_index(matrix, build_options(name, len(matrix)))
             index_build_ms[space][name] = (perf_counter() - start) * 1000
             file = path / f"{space}-{name}.faiss"
             faiss.write_index(index, str(file))
             index_sizes[space][name] = file.stat().st_size
+    return index_sizes, index_build_ms
+
+
+def save_gallery(path, info, photos, regions, vectors, algorithms):
+    dimensions = {}
+    for space, matrix in vectors.items():
+        dimensions[space] = matrix.shape[1]
+        np.save(path / f"{space}.npy", matrix, allow_pickle=False)
+    index_sizes, index_build_ms = _write_indexes(path, vectors, algorithms)
     metadata = {"photos": [asdict(item) for item in photos], "regions": [asdict(item) for item in regions]}
     (path / "gallery.json").write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
     unknown = sum(region.parent == i and region.confidence is None for i, region in enumerate(regions))

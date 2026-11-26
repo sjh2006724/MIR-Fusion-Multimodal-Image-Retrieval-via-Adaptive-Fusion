@@ -1,0 +1,27 @@
+﻿query_id,image_id,facet,target_text,reference_crop,reference_full,candidate_image,target_bbox,target_match,attribute_match,binding_match,relevance,reviewer,reason,reference_focus
+proxy-test-010,347509,color,bucket,images/proxy-test-010-crop.jpg,images/proxy-test-010-reference.jpg,images/347509.jpg,164 401 225 450,,,,,,,
+proxy-test-010,544655,color,bucket,images/proxy-test-010-crop.jpg,images/proxy-test-010-reference.jpg,images/544655.jpg,63 74 113 111,,,,,,,
+proxy-test-010,425578,color,bucket,images/proxy-test-010-crop.jpg,images/proxy-test-010-reference.jpg,images/425578.jpg,289 273 333 326,,,,,,,
+proxy-test-022,356432,color,lamp,images/proxy-test-022-crop.jpg,images/proxy-test-022-reference.jpg,images/356432.jpg,50 142 143 264,,,,,,,
+proxy-test-022,535126,color,lamp,images/proxy-test-022-crop.jpg,images/proxy-test-022-reference.jpg,images/535126.jpg,345 219 434 351,,,,,,,
+proxy-test-022,171740,color,lamp,images/proxy-test-022-crop.jpg,images/proxy-test-022-reference.jpg,images/171740.jpg,307 109 391 274,,,,,,,
+proxy-test-022,64557,color,lamp,images/proxy-test-022-crop.jpg,images/proxy-test-022-reference.jpg,images/64557.jpg,46 170 100 258,,,,,,,
+proxy-test-014,346774,color,scarf,images/proxy-test-014-crop.jpg,images/proxy-test-014-reference.jpg,images/346774.jpg,116 304 138 346,,,,,,,
+proxy-test-014,240043,color,scarf,images/proxy-test-014-crop.jpg,images/proxy-test-014-reference.jpg,images/240043.jpg,460 75 564 137,,,,,,,
+proxy-test-014,13856,color,scarf,images/proxy-test-014-crop.jpg,images/proxy-test-014-reference.jpg,images/13856.jpg,183 154 245 221,,,,,,,
+proxy-test-003,31983,color,telephone,images/proxy-test-003-crop.jpg,images/proxy-test-003-reference.jpg,images/31983.jpg,276 300 340 357,,,,,,,
+proxy-test-003,580781,color,telephone,images/proxy-test-003-crop.jpg,images/proxy-test-003-reference.jpg,images/580781.jpg,29 245 146 368,,,,,,,
+proxy-test-003,226171,color,telephone,images/proxy-test-003-crop.jpg,images/proxy-test-003-reference.jpg,images/226171.jpg,0 241 639 479,,,,,,,
+review-v2-bench-slots,437546,pattern,bench,images/review-v2-bench-slots-crop.jpg,images/review-v2-bench-slots-reference.jpg,images/review-v2-candidate-437546.jpg,,,,,,,,看座面或靠背上成排、间距规律的细长开口。颜色和材质可以不同。
+review-v2-bench-slots,289343,pattern,bench,images/review-v2-bench-slots-crop.jpg,images/review-v2-bench-slots-reference.jpg,images/review-v2-candidate-289343.jpg,,,,,,,,看座面或靠背上成排、间距规律的细长开口。颜色和材质可以不同。
+review-v2-bench-slots,557848,pattern,bench,images/review-v2-bench-slots-crop.jpg,images/review-v2-bench-slots-reference.jpg,images/review-v2-candidate-557848.jpg,,,,,,,,看座面或靠背上成排、间距规律的细长开口。颜色和材质可以不同。
+review-v2-bowl-botanical,243190,pattern,bowl,images/review-v2-bowl-botanical-crop.jpg,images/review-v2-bowl-botanical-reference.jpg,images/review-v2-candidate-243190.jpg,,,,,,,,看器皿表面的花朵、叶片或卷枝装饰。参照图案的形状和分布。
+review-v2-bowl-botanical,124812,pattern,bowl,images/review-v2-bowl-botanical-crop.jpg,images/review-v2-bowl-botanical-reference.jpg,images/review-v2-candidate-124812.jpg,,,,,,,,看器皿表面的花朵、叶片或卷枝装饰。参照图案的形状和分布。
+review-v2-bowl-botanical,251702,pattern,bowl,images/review-v2-bowl-botanical-crop.jpg,images/review-v2-bowl-botanical-reference.jpg,images/review-v2-candidate-251702.jpg,,,,,,,,看器皿表面的花朵、叶片或卷枝装饰。参照图案的形状和分布。
+review-v2-bowl-botanical,365103,pattern,bowl,images/review-v2-bowl-botanical-crop.jpg,images/review-v2-bowl-botanical-reference.jpg,images/review-v2-candidate-365103.jpg,,,,,,,,看器皿表面的花朵、叶片或卷枝装饰。参照图案的形状和分布。
+review-v2-basket-woven,169529,pattern,basket,images/review-v2-basket-woven-crop.jpg,images/review-v2-basket-woven-reference.jpg,images/review-v2-candidate-169529.jpg,,,,,,,,看篮身上经纬交叠形成的重复编织结构，留意横竖条带的交错。
+review-v2-basket-woven,289309,pattern,basket,images/review-v2-basket-woven-crop.jpg,images/review-v2-basket-woven-reference.jpg,images/review-v2-candidate-289309.jpg,,,,,,,,看篮身上经纬交叠形成的重复编织结构，留意横竖条带的交错。
+review-v2-basket-woven,439143,pattern,basket,images/review-v2-basket-woven-crop.jpg,images/review-v2-basket-woven-reference.jpg,images/review-v2-candidate-439143.jpg,,,,,,,,看篮身上经纬交叠形成的重复编织结构，留意横竖条带的交错。
+review-v2-sweater-knit,102771,pattern,sweater,images/review-v2-sweater-knit-crop.jpg,images/review-v2-sweater-knit-reference.jpg,images/review-v2-candidate-102771.jpg,,,,,,,,看面料上重复的针织线圈和纵向针目。颜色可以不同。
+review-v2-sweater-knit,48396,pattern,sweater,images/review-v2-sweater-knit-crop.jpg,images/review-v2-sweater-knit-reference.jpg,images/review-v2-candidate-48396.jpg,,,,,,,,看面料上重复的针织线圈和纵向针目。颜色可以不同。
+review-v2-sweater-knit,227852,pattern,sweater,images/review-v2-sweater-knit-crop.jpg,images/review-v2-sweater-knit-reference.jpg,images/review-v2-candidate-227852.jpg,,,,,,,,看面料上重复的针织线圈和纵向针目。颜色可以不同。

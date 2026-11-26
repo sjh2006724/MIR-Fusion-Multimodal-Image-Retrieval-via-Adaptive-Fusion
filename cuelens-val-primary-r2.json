@@ -1,0 +1,209 @@
+{
+  "pool": "196b7388e4da02ad5cd3",
+  "role": "primary",
+  "reviewer": "R1",
+  "judgments": {
+    "val-015": {
+      "8830": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "21447": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "193293": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "343642": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "350733": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "text",
+        "boxes": []
+      },
+      "442128": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "548729": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "text",
+        "boxes": []
+      },
+      "555763": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      }
+    },
+    "val-005": {
+      "27519": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "binding",
+        "boxes": []
+      },
+      "114729": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            1,
+            232,
+            113,
+            427
+          ]
+        ]
+      },
+      "231806": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "243980": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "321064": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            264,
+            258,
+            432,
+            372
+          ]
+        ]
+      },
+      "387685": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "text",
+        "boxes": []
+      },
+      "437080": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "binding",
+        "boxes": []
+      },
+      "442726": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      }
+    },
+    "val-013": {
+      "29755": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            385,
+            256,
+            613,
+            414
+          ]
+        ]
+      },
+      "121232": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "121349": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "239697": {
+        "grade": 2,
+        "joint": true,
+        "attribute_grade": 2,
+        "hard_negative": null,
+        "boxes": [
+          [
+            361,
+            84,
+            620,
+            323
+          ]
+        ]
+      },
+      "340308": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "text",
+        "boxes": []
+      },
+      "408099": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 1,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "445745": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 2,
+        "hard_negative": "visual",
+        "boxes": []
+      },
+      "504982": {
+        "grade": 0,
+        "joint": false,
+        "attribute_grade": 0,
+        "hard_negative": "visual",
+        "boxes": []
+      }
+    }
+  }
+}

@@ -102,21 +102,28 @@ class GroundingDino:
             self.processor, self.model = processor, model
 
     def infer_phrase(self, image, prompt):
+        return self.infer_batch([image], prompt)[0]
+
+    def infer_batch(self, images, prompt):
         if self.model is None:
             self._load()
-        batch = self.processor(images=image, text=prompt, return_tensors="pt").to(self.device)
+        batch = self.processor(images=images, text=[prompt] * len(images), return_tensors="pt").to(self.device)
         with self.torch.inference_mode():
             response = self.model(**batch)
             decoded = self.processor.post_process_grounded_object_detection(
                 response, batch.input_ids, threshold=self.box_threshold,
-                text_threshold=self.text_threshold, target_sizes=[(image.height, image.width)],
-            )[0]
-        boxes = []
-        for label, score, box in zip(decoded["text_labels"], decoded["scores"].tolist(), decoded["boxes"].tolist(), strict=True):
-            normalized = normalize_box(box, image.width, image.height)
-            if normalized:
-                boxes.append(Detection(label.strip(" .").casefold(), score, normalized))
-        return boxes
+                text_threshold=self.text_threshold, target_sizes=[(image.height, image.width) for image in images],
+            )
+        all_boxes = []
+        for image, prediction in zip(images, decoded, strict=True):
+            boxes = []
+            for label, score, box in zip(prediction["text_labels"], prediction["scores"].tolist(),
+                                         prediction["boxes"].tolist(), strict=True):
+                normalized = normalize_box(box, image.width, image.height)
+                if normalized:
+                    boxes.append(Detection(label.strip(" .").casefold(), score, normalized))
+            all_boxes.append(boxes)
+        return all_boxes
 
     def detect(self, record, image, labels, *, use_cache=True):
         config = detection_cache_spec(record, labels, self.identity, self.device, self.box_threshold, self.text_threshold)

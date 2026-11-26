@@ -38,7 +38,7 @@ def atomic_json(path, value):
 def provenance():
     def git(*args):
         try:
-            return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+            return subprocess.check_output(["git", *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
         except (OSError, subprocess.CalledProcessError):
             return None
 
@@ -48,12 +48,23 @@ def provenance():
         except PackageNotFoundError:
             return None
 
-    status = git("status", "--porcelain")
+    top = git("rev-parse", "--show-toplevel")
+    owns_repository = top is not None and Path(top).resolve() == ROOT
+    status = git("status", "--porcelain") if owns_repository else None
+    source = sha256()
+    paths = [path for name in ("cuelens", "constraints", "evaluation", "models", "retrieval", "utils", "web")
+             for path in (ROOT / name).glob("*.py")]
+    for path in sorted([ROOT / "app.py", ROOT / "config.py", *paths]):
+        if path.is_file():
+            source.update(path.relative_to(ROOT).as_posix().encode("utf-8") + b"\0")
+            source.update(path.read_bytes())
     return {
-        "commit": git("rev-parse", "HEAD"), "dirty": None if status is None else bool(status),
+        "commit": git("rev-parse", "HEAD") if owns_repository else None,
+        "dirty": None if status is None else bool(status), "source_sha256": source.hexdigest(),
         "platform": platform.platform(), "cpu": platform.processor(), "python": platform.python_version(),
         "packages": {name: package(name) for name in (
-            "numpy", "faiss-cpu", "torch", "transformers", "scipy", "scikit-learn", "igraph", "leidenalg", "umap-learn",
+            "numpy", "faiss-cpu", "torch", "transformers", "scipy", "scikit-image", "open-clip-torch",
+            "scikit-learn", "igraph", "leidenalg", "umap-learn",
         )},
     }
 

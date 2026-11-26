@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CueLens · 独立复核</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1200px; padding: 24px; color: #1a2932; background: #f3f6f4; font: 16px/1.55 system-ui, sans-serif; }
+  h1 { margin: 0; font-size: 1.7rem; }
+  header, .card { padding: 16px 20px; background: white; border: 1px solid #dce4df; border-radius: 12px; }
+  .controls, .buttons { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  .grid { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 2fr); gap: 14px; margin: 14px 0; }
+  label { display: grid; gap: 5px; }
+  input, select, button { font: inherit; color: inherit; border: 1px solid #aebdb9; border-radius: 6px; padding: 6px 10px; background: white; }
+  button { cursor: pointer; } button:disabled { cursor: default; opacity: .45; }
+  #save, #download { background: #0c554b; color: white; border-color: #0c554b; }
+  #reference, #context-image, canvas { max-width: 100%; max-height: 470px; object-fit: contain; display: block; }
+  #context { margin-top: 12px; }
+  canvas { width: auto; height: auto; cursor: crosshair; touch-action: none; }
+  .muted { color: #475c66; } #status { color: #753c0d; }
+  @media(max-width: 670px) { body { padding: 12px; } .grid { grid-template-columns: 1fr; } }
+</style>
+<header>
+  <h1>CueLens 独立图片复核</h1>
+  <p id="progress" class="muted"></p>
+  <div class="controls">
+    <label>复核人代号 <input id="reviewer" autocomplete="off" required></label>
+    <label>查询 <select id="query"></select></label>
+    <label>候选 <select id="candidate"></select></label>
+  </div>
+</header>
+<div class="grid">
+  <section class="card">
+    <h2>参考区域</h2>
+    <p id="criteria"></p>
+    <p id="focus" hidden></p>
+    <img id="reference" alt="查询参考区域">
+    <details id="context" hidden>
+      <summary>查看带框的参考原图</summary>
+      <img id="context-image" alt="参考原图，橙色框标出所比较的局部">
+    </details>
+    <details><summary>标注规则</summary>
+      <ul>
+        <li>2：正确的目标物体本身含高度相似的视觉元素。</li>
+        <li>1：正确的目标物体本身满足粗粒度视觉元素，但局部相似度一般。</li>
+        <li>0：类别、视觉元素或同对象绑定不满足。</li>
+        <li>Unknown：因遮挡、图像质量或歧义无法判断。</li>
+      </ul>
+      <p>视觉负例的元素相似、目标类别缺失。文本负例的类别正确、元素不符。绑定负例同时出现目标和元素，但元素位于另一对象。</p>
+    </details>
+  </section>
+  <section class="card">
+    <h2>候选图片</h2>
+    <canvas id="image" aria-label="拖动以添加正确目标对象框"></canvas>
+    <p class="muted">拖动圈出正确目标物体，可画多个框。正例需至少画一个对象框。</p>
+    <form id="judgment">
+      <div class="controls">
+        <label>联合相关度 <select id="grade" required><option value="">待填写</option><option value="2">2 · 高度匹配</option><option value="1">1 · 粗粒度匹配</option><option value="0">0 · 不满足</option><option value="unknown">Unknown</option></select></label>
+        <label>元素相似度 <select id="attribute"><option value="">无法判断</option><option value="2">2 · 高度相似</option><option value="1">1 · 粗粒度相似</option><option value="0">0 · 不相似</option></select></label>
+        <label>困难负例 <select id="negative"><option value="">无 / 未定</option><option value="visual">视觉</option><option value="text">文本</option><option value="binding">绑定</option></select></label>
+      </div>
+      <p class="buttons">
+        <button type="button" id="undo">撤销最后一个框</button>
+        <button id="save">保存并继续</button>
+        <button type="button" id="download">导出复核 JSON</button>
+      </p>
+      <p id="status" role="status"></p>
+    </form>
+  </section>
+</div>
+<script id="packet" type="application/json">__CUELENS_REVIEW_DATA__</script>
+<script>
+  const data = JSON.parse(document.getElementById("packet").textContent);
+  const el = (id) => document.getElementById(id);
+  const storageKey = ["cuelens", data.pool, data.role].join("-");
+  const savedState = localStorage.getItem(storageKey);
+  const state = savedState ? JSON.parse(savedState) : {reviewer:"", judgments:{}};
+  if (!savedState && data.migration) {
+    const oldKey = ["cuelens", data.migration.from_pool, data.role].join("-");
+    const previous = JSON.parse(localStorage.getItem(oldKey) || '{"reviewer":"","judgments":{}}');
+    state.reviewer = previous.reviewer;
+    for (const item of data.queries) {
+      if (!data.migration.keep_queries.includes(item.id)) continue;
+      const prior = previous.judgments[item.id] || {};
+      const kept = item.candidates.filter(candidate => Object.hasOwn(prior, candidate.id));
+      if (kept.length) state.judgments[item.id] = Object.fromEntries(kept.map(candidate => [candidate.id, prior[candidate.id]]));
+    }
+  }
+  const canvas = el("image"), ctx = canvas.getContext("2d");
+  const source = new Image();
+  let query, candidate, boxes = [], start, mark;
+  const total = data.queries.reduce((count, item) => count + item.candidates.length, 0);
+  const update = () => {
+    const count = Object.values(state.judgments).reduce((sum, items) => sum + Object.keys(items).length, 0);
+    const role = {primary:"第一复核人", secondary:"第二复核人", adjudication:"分歧仲裁"}[data.role];
+    el("progress").textContent = [data.split, role, `${count} / ${total} 已复核`].join(" · ");
+    el("download").disabled = count !== total || !state.reviewer.trim();
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  };
+  const render = () => {
+    if (!source.complete || !source.naturalWidth) return;
+    canvas.width = source.width; canvas.height = source.height;
+    ctx.drawImage(source, 0, 0);
+    ctx.strokeStyle = "#18c5a3"; ctx.lineWidth = 3;
+    for (const box of mark ? [...boxes, mark] : boxes) {
+      const [x1, y1, x2, y2] = box;
+      ctx.strokeRect(x1 / candidate.width * canvas.width, y1 / candidate.height * canvas.height,
+        (x2-x1) / candidate.width * canvas.width, (y2-y1) / candidate.height * canvas.height);
+    }
+  };
+  const openCandidate = () => {
+    candidate = query.candidates[el("candidate").selectedIndex];
+    const saved = state.judgments[query.id]?.[candidate.id];
+    boxes = saved ? saved.boxes.map(box => [...box]) : [];
+    mark = start = undefined;
+    el("grade").value = saved ? saved.grade ?? "unknown" : "";
+    el("attribute").value = saved?.attribute_grade ?? "";
+    el("negative").value = saved?.hard_negative ?? "";
+    el("negative").disabled = el("grade").value !== "0";
+    el("status").textContent = "";
+    source.src = candidate.src;
+    render();
+  };
+  const openQuery = () => {
+    query = data.queries[el("query").selectedIndex];
+    const facet = {color:"配色", pattern:"图案 / 纹理", appearance:"综合外观"}[query.facet];
+    el("criteria").textContent = [facet, query.target, query.scene].filter(Boolean).join(" · ");
+    el("reference").src = query.reference;
+    el("focus").hidden = !query.focus;
+    el("focus").textContent = query.focus || "";
+    el("context").hidden = !query.context;
+    el("context").open = Boolean(query.context);
+    if (query.context) el("context-image").src = query.context;
+    el("candidate").replaceChildren(...query.candidates.map((item, index) => new Option(`候选 ${index+1}`, item.id)));
+    openCandidate();
+  };
+  const point = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const bound = (value) => Math.max(0, Math.min(1, value));
+    return [Math.round(candidate.width * bound((event.clientX - rect.left) / rect.width)),
+      Math.round(candidate.height * bound((event.clientY - rect.top) / rect.height))];
+  };
+  source.onload = render;
+  canvas.onpointerdown = (event) => { start = point(event); canvas.setPointerCapture(event.pointerId); };
+  canvas.onpointermove = (event) => {
+    if (!start) return;
+    const [x, y] = point(event);
+    mark = [Math.min(x,start[0]), Math.min(y,start[1]), Math.max(x,start[0]), Math.max(y,start[1])];
+    render();
+  };
+  canvas.onpointerup = () => {
+    if (mark && mark[2] > mark[0] && mark[3] > mark[1]) boxes.push(mark);
+    start = mark = undefined; render();
+  };
+  canvas.onpointercancel = () => { start = mark = undefined; render(); };
+  el("query").replaceChildren(...data.queries.map(item => new Option(item.id, item.id)));
+  el("query").onchange = openQuery;
+  el("candidate").onchange = openCandidate;
+  el("grade").onchange = () => {
+    el("negative").disabled = el("grade").value !== "0";
+    if (el("negative").disabled) el("negative").value = "";
+  };
+  el("reviewer").value = state.reviewer;
+  el("reviewer").oninput = () => { state.reviewer = el("reviewer").value; update(); };
+  el("undo").onclick = () => { boxes.pop(); render(); };
+  el("judgment").onsubmit = (event) => {
+    event.preventDefault();
+    const value = el("grade").value, grade = value === "unknown" ? null : Number(value);
+    if (grade > 0 && !boxes.length) { el("status").textContent = "请为正例圈出目标对象。"; return; }
+    (state.judgments[query.id] ??= {})[candidate.id] = {
+      grade, joint: grade === null ? null : grade > 0,
+      attribute_grade: el("attribute").value === "" ? null : Number(el("attribute").value),
+      hard_negative: el("negative").value || null, boxes: boxes.map(box => [...box]),
+    };
+    update();
+    if (el("candidate").selectedIndex + 1 < query.candidates.length) {
+      el("candidate").selectedIndex++; openCandidate();
+    } else if (el("query").selectedIndex + 1 < data.queries.length) {
+      el("query").selectedIndex++; openQuery();
+    } else {
+      el("status").textContent = "已到最后一项。完成全部候选并填写复核人代号后可导出。";
+    }
+  };
+  el("download").onclick = () => {
+    const result = {pool:data.pool, role:data.role, reviewer:state.reviewer, judgments:state.judgments};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type:"application/json"}));
+    const link = document.createElement("a");
+    const revision = data.migration ? "-r2" : "";
+    link.href = url; link.download = `cuelens-${data.split}-${data.role}${revision}.json`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  if (data.queries.length) openQuery();
+  update();
+</script>
+</html>

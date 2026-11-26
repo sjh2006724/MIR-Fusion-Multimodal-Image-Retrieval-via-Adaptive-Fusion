@@ -7,6 +7,18 @@ from constraints.grounder import iou
 HARD = ("visual", "text", "binding")
 
 
+def positive_counts(queries):
+    return {query["id"]: sum(item.get("grade") in (1, 2) for item in query["judgments"].values())
+            for query in queries}
+
+
+def positive_coverage(queries):
+    counts = positive_counts(queries).values()
+    return {"zero": sum(count == 0 for count in counts),
+            "one": sum(count == 1 for count in counts),
+            "multiple": sum(count >= 2 for count in counts)}
+
+
 def _agreement(judgments):
     pairs = [entry["grades"] for query in judgments for entry in query["judgments"].values()
              if len(entry.get("grades", [])) == 2]
@@ -40,10 +52,10 @@ def quality(hits, pool, k=10):
         available = sum(item.get("hard_negative") == kind for item in pool.values())
         misrank[f"{kind}_intrusion"] = types[kind] / available if available else None
     return {
-        "ndcg10": dcg(ordered_grades) / dcg(ideal) if positives else None,
-        "precision10_judged": sum(grade > 0 for grade in ordered_grades) / len(verified) if verified else None,
+        "ndcg" + str(k): dcg(ordered_grades) / dcg(ideal) if positives else None,
+        f"precision{k}_judged": sum(grade > 0 for grade in ordered_grades) / len(verified) if verified else None,
         "joint_rate": mean(definite) if definite else None,
-        "pool_recall10": sum(grade > 0 for grade in ordered_grades) / total_positives if total_positives else None,
+        f"pool_recall{k}": sum(grade > 0 for grade in ordered_grades) / total_positives if total_positives else None,
         "unknown_rate": 1 - len(verified) / len(found) if found else None,
         "iou": mean(overlaps) if overlaps else None,
         "attribute_grade": mean([item["attribute_grade"] for _, item in verified if item.get("attribute_grade") is not None])

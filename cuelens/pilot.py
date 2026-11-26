@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from cuelens.gallery import Gallery
-from cuelens.paco import Paco
+from cuelens.paco import ATTRIBUTE_FACETS, Paco
 from evaluation.near_duplicates import perceptual_hash
 from evaluation.runs import atomic_json
 from utils.data_loader import decode_image
@@ -23,9 +23,9 @@ FACET_TERMS = {
 def eligible(paco, available):
     grouped = defaultdict(list)
     for row in paco.data.get("annotations", []):
-        category = paco.categories.get(row["category_id"], "")
+        category = paco.parent_category(row)
         photo = str(row["image_id"])
-        if not category or ":" in category or row.get("iscrowd") or photo not in available:
+        if not category or row.get("iscrowd") or photo not in available:
             continue
         x, y, width, height = row["bbox"]
         photo_width, photo_height = available[photo]
@@ -33,11 +33,13 @@ def eligible(paco, available):
                min(photo_height, round(y + height)))
         if min(box[2] - box[0], box[3] - box[1]) < 16:
             continue
-        for attribute in row.get("attribute_ids", []):
-            term = paco.attributes.get(attribute, "").casefold().split(":")[-1].replace("_", " ").strip()
-            for facet, words in FACET_TERMS.items():
-                if term in words:
-                    grouped[(facet, term)].append((photo, category.replace("_", " "), box))
+        for attribute, kind in paco.attributes_for(row):
+            term = attribute.casefold().split(":")[-1].replace("_", " ").strip()
+            facet = ATTRIBUTE_FACETS.get(kind)
+            if not facet and not kind:
+                facet = next((key for key, words in FACET_TERMS.items() if term in words), None)
+            if facet:
+                grouped[(facet, term)].append((photo, category, box))
     return grouped
 
 
@@ -48,10 +50,12 @@ def draft(gallery, paco, query_count, seed):
     grouped = eligible(paco, {key: (item.width, item.height) for key, item in photos.items()})
     rng = np.random.default_rng(seed)
     combinations = []
+    attributes_by_category = defaultdict(set)
     for (facet, term), entries in sorted(grouped.items()):
         by_category = defaultdict(dict)
         for photo, category, box in entries:
             by_category[category].setdefault(photo, box)
+            attributes_by_category[(facet, category)].add(photo)
         for ref_category in sorted(by_category):
             for target in sorted(by_category):
                 if len(by_category[target]) >= 3:
@@ -63,14 +67,12 @@ def draft(gallery, paco, query_count, seed):
             pools[(facet, ref_category == target)].append((item, ref, box))
     for rows in pools.values():
         rng.shuffle(rows)
-    hashes = {}
+    photo_ids = sorted(photos)
+    hashes = np.stack([perceptual_hash(decode_image(gallery.raw(photos[key]))) for key in photo_ids])
+    hash_rows = {key: row for row, key in enumerate(photo_ids)}
+    used = set()
 
-    def hash_for(key):
-        if key not in hashes:
-            hashes[key] = perceptual_hash(decode_image(gallery.raw(photos[key])))
-        return hashes[key]
-
-    queries, used = [], set()
+    queries = []
     while pools and len(queries) < query_count:
         for group in sorted(pools):
             rows = pools[group]
@@ -78,24 +80,29 @@ def draft(gallery, paco, query_count, seed):
                 (facet, term, ref_category, target, by_category), ref, box = rows.pop()
                 if (ref, facet, target) in used:
                     continue
-                targets = {
-                    key: bounds for key, bounds in by_category[target].items()
-                    if key != ref and np.count_nonzero(hash_for(ref) != hash_for(key)) > 6
-                }
+                distances = np.count_nonzero(hashes != hashes[hash_rows[ref]], axis=1)
+                exclusions = {photo_ids[index] for index in np.flatnonzero(distances <= 6)}
+                targets = set(by_category[target]) - exclusions
                 if len(targets) < 2:
                     continue
                 used.add((ref, facet, target))
                 ordered = rng.permutation(sorted(targets)).tolist()
-                independent = rng.permutation(sorted(photos)).tolist()[:5]
-                exclusions = [
-                    key for key in sorted(photos) if key == ref or
-                    np.count_nonzero(hash_for(ref) != hash_for(key)) <= 6
-                ]
+                independent = rng.permutation(sorted(set(photos) - exclusions)).tolist()[:5]
+                same_attribute = set().union(*(set(items) for category, items in by_category.items() if category != target))
+                target_other_attribute = attributes_by_category[(facet, target)] - set(by_category[target])
+                proposals = {
+                    "visual": same_attribute - attributes_by_category[(facet, target)],
+                    "text": target_other_attribute - same_attribute,
+                    "binding": same_attribute & target_other_attribute,
+                }
+                hard_candidates = {key: rng.permutation(sorted(items - exclusions)).tolist()[:5]
+                                   for key, items in proposals.items()}
                 queries.append({
                     "id": f"{paco.split}-{len(queries) + 1:03d}", "reference_id": ref, "bbox": box,
                     "reference_category": ref_category, "target_text": target, "facet": facet,
-                    "scene_text": "", "attribute": term, "exclude_ids": exclusions,
+                    "scene_text": "", "attribute": term, "exclude_ids": sorted(exclusions),
                     "coarse_candidates": ordered[:10], "independent_candidates": independent,
+                    "hard_candidates": hard_candidates,
                     "judgments": {},
                 })
                 break
@@ -104,7 +111,7 @@ def draft(gallery, paco, query_count, seed):
             if len(queries) >= query_count:
                 break
     return {"dataset": "PACO-LVIS", "split": paco.split, "gallery_key": gallery.info["key"],
-            "seed": seed, "stage": "draft", "queries": queries}
+            "seed": seed, "requested_queries": query_count, "stage": "draft", "queries": queries}
 
 
 def main():

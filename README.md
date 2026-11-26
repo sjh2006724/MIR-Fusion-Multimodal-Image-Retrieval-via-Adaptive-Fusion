@@ -1,12 +1,18 @@
 # CueLens · 跨品类视觉元素检索
 
-CueLens 允许用户框选参考照片中的配色、图案或质感，再用英文指定想应用这一元素的目标物品。工作台并排展示文字、视觉和联合结果，可检查匹配对象与局部区域。项目包括 PACO-LVIS 建库和人工标注池评测，并附带可运行的 Flickr30K 小图库演示。 [CueLens 建库与实验说明](cuelens/README.md)
+CueLens 允许用户框选参考照片中的配色、图案或质感，再用英文指定想应用这一元素的目标物品。工作台并排展示文字、视觉和联合结果，可检查匹配对象与局部区域。PACO-LVIS 用于跨品类 pilot，Flickr30K 用于基础图文检索及索引对照。 [CueLens 建库与实验说明](cuelens/README.md)
+
+本机可用 `./start_cuelens.ps1` 启动。脚本可复用相邻 main 目录的本地数据和模型，支持 `-PythonExecutable` 指定 Python。也可安装依赖后通过以下命令准备 Flickr30K 演示。
 
 ```powershell
 python -m pip install -r requirements.txt
 python -m cuelens.build --dataset flickr --split test --limit 96 --region-cap 2
 python -m streamlit run app.py
 ```
+
+PACO 图库的联合模式默认使用冻结后的 ACBR，可切换旧 Joint。配色启用同对象视觉残差，纹理与综合外观的联合模式当前回退文字评分。查看本轮和历史结果、阶段记录与复现命令。 [CueLens 轻量优化进度](docs/cuelens_optimization_progress.md)
+
+Phase 5 增加 Fashionpedia 分割服饰试点与 ACBR-ALM 局部纹理匹配。可在检索工作台切换图库并检查真实 Patch 证据，独立验证与限制见 [Phase 5 实施记录](results/cuelens-phase5/progress.md)。
 
 ## Flickr30K 基础功能
 

@@ -22,13 +22,15 @@ class Settings:
     @classmethod
     def from_env(cls):
         artifacts = Path(os.getenv("VECTO_ARTIFACTS", ROOT)).resolve()
-        checkpoint = os.getenv("VECTO_CHECKPOINT")
+        cache = Path(os.getenv("VECTO_MODEL_CACHE", ROOT / ".model-cache")).resolve()
+        pinned = cache / "openclip" / "open_clip_model.safetensors"
+        checkpoint = os.getenv("VECTO_CHECKPOINT") or (str(pinned) if pinned.is_file() else None)
         return cls(
             data=Path(os.getenv("VECTO_DATA", ROOT / "data_flickr30k")).resolve(),
             embeddings=artifacts / "embeddings",
             indexes=artifacts / "indexes",
             results=artifacts / "results",
-            model_cache=Path(os.getenv("VECTO_MODEL_CACHE", ROOT / ".model-cache")).resolve(),
+            model_cache=cache,
             checkpoint=Path(checkpoint).resolve() if checkpoint else None,
             device=os.getenv("VECTO_DEVICE", "auto"),
         )

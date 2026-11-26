@@ -10,15 +10,15 @@ from streamlit.components.v1 import declare_component
 
 from config import ROOT
 from constraints.grounder import GroundingDino, iou
-from cuelens.evaluate import models
+from cuelens.style.runtime import models
 from cuelens.features import FACETS, crop
 from cuelens.gallery import Gallery, available_galleries
 from cuelens.opt_rank import FINAL, FINAL_VERSION, Redetector
 from cuelens.regions import pixels
-from cuelens.search import IMAGE, JOINT, ROLE_CONFIDENCE, TEXT, VISUAL_DEFAULTS, Calibration, Match, Query, Search
+from cuelens.search import IMAGE, JOINT, ROLE_CONFIDENCE, TEXT, VISUAL_DEFAULTS, Calibration, Query, Search
 from utils.cache import read_json
 from utils.data_loader import decode_image
-from web import phase5_views
+from web import style_matching
 
 pick_box = declare_component("cuelens_box_picker", path=str(ROOT / "assets" / "box_picker"))
 
@@ -53,36 +53,8 @@ def examples(galleries, settings=None):
         ) == (case["dataset"], case["split"], case["limit"], "grid-proposals")), None)
         if matching:
             cases.append(case | {"gallery_key": matching["key"]})
-    if settings:
-        root = settings.results.parent / "data_paco"
-        for file in (root / "val-reviewed.json", root / "val-compact-reviewed.json", root / "val-draft.json"):
-            if not file.is_file():
-                continue
-            document = read_json(file)
-            if not any(info["key"] == document["gallery_key"] for _, info in galleries):
-                continue
-            added = set()
-            for item in document["queries"]:
-                if item["reference_category"] == item["target_text"] or item["facet"] in added:
-                    continue
-                additions = {"gallery_key": document["gallery_key"],
-                             "label": f"PACO-LVIS · {FACETS[item['facet']]} · {item['reference_category']} → {item['target_text']}",
-                             "note": ("人工复核过的开发查询" if document["stage"] == "reviewed"
-                                      else "开发查询预览 · 相关候选待人工复核")}
-                cases.append(item | additions)
-                added.add(item["facet"])
-            break
-    if settings:
-        plan = phase5_views.report(settings, "split.json")
-        if plan:
-            selected = plan["splits"]["test"]
-            gallery = next((info for path, info in galleries if path.name == selected["gallery"]), None)
-            if gallery and selected["queries"]:
-                case = selected["queries"][0]
-                cases.append(case | {"gallery_key": gallery["key"],
-                             "label": f"Fashionpedia 纹理试点 · {case['target_text']}",
-                             "note": "可使用同一参考框输入其他服饰类别，检查真实排名变化及匹配证据。"})
-    return sorted(cases, key=lambda item: not item["label"].startswith("Fashionpedia"))
+    return cases
+
 
 
 def _chart_image(image, boxes):
@@ -129,7 +101,7 @@ def _rectangle(image, initial, namespace="primary"):
 
 
 def _frozen_for(settings, info):
-    path = settings.results / "cuelens-opt-frozen.json"
+    path = ROOT / "reports" / "style-calibration.json"
     try:
         config = read_json(path)
         if (config["method_version"] == FINAL_VERSION
@@ -150,7 +122,7 @@ def _evidence(settings, gallery, reference, query, results, key="cue-evidence", 
     if not candidates:
         return
     if st.session_state.get(key) not in range(len(candidates)):
-        st.session_state[key] = next((i for i, item in enumerate(candidates) if item[0] in (phase5_views.ALM, FINAL)), 0)
+        st.session_state[key] = next((i for i, item in enumerate(candidates) if item[0] in (style_matching.ALM, FINAL)), 0)
     choice = st.selectbox(
         "查看局部证据", range(len(candidates)),
         format_func=lambda i: f"{candidates[i][0]} · 第 {candidates[i][1]} 名 · {gallery.photos[candidates[i][2].photo].id}",
@@ -166,8 +138,6 @@ def _evidence(settings, gallery, reference, query, results, key="cue-evidence", 
     caption = "橙框为对象候选，绿框为最佳局部区域" if parent or region else "候选原图"
     center.image(_chart_image(original, ((parent, "#ffb965"), (region, "#54dfb9"))),
                  caption=caption, use_container_width=True)
-    if method == "Qwen-TV":
-        st.caption(f"Qwen 原生相关分 {hit.score:.3f} · 整图评分")
     if region:
         right.image(crop(original, region), caption="图库匹配区域", use_container_width=True)
     if extra_reference is not None and hit.extra_region_row is not None:
@@ -205,7 +175,7 @@ def _evidence(settings, gallery, reference, query, results, key="cue-evidence", 
                 "facet not validated; text fallback": "此图库的该属性未通过开发门槛",
             }
             st.info(f"Unknown · {reasons.get(hit.unknown_reason, hit.unknown_reason)} · 使用文字分继续排序")
-    phase5_views.patch_evidence(hit, reference, original, query, region)
+    style_matching.patch_evidence(hit, reference, original, query, region)
     if gallery.info.get("detector") and parent and st.button("用目标文字精查此对象", key=f"{key}-confirm"):
         try:
             with st.spinner("Grounding DINO 正在核验"):
@@ -225,8 +195,7 @@ def _results(settings, gallery, reference, query, results, timing, calibration, 
     st.divider()
     st.subheader("同一图库，三路搜索")
     titles = {TEXT: "只用目标文字", IMAGE: "只用参考区域与属性", JOINT: "原版同对象联合",
-              FINAL: "目标对象绑定与视觉残差", phase5_views.ALM: "按目标对象聚合 Patch 匹配",
-              "Qwen-TV": "原生图文精排"}
+              FINAL: "目标对象绑定与视觉残差", style_matching.ALM: "按目标对象聚合 Patch 匹配"}
     evidence_key = "cue-live-evidence"
     evidence_index = 0
     for column, (method, hits) in zip(st.columns(3), results.items()):
@@ -243,7 +212,7 @@ def _results(settings, gallery, reference, query, results, timing, calibration, 
                 st.button("查看这张图的证据", key=f"{evidence_key}-open-{evidence_index}",
                           on_click=_show_ranked_evidence, args=(evidence_key, evidence_index))
                 evidence_index += 1
-    joint = results.get(phase5_views.ALM, results.get(FINAL, results.get(JOINT, [])))
+    joint = results.get(style_matching.ALM, results.get(FINAL, results.get(JOINT, [])))
     if joint and (joint[0].status == "Unknown" or
                   min((v for v in (joint[0].text, joint[0].visual) if v is not None), default=1.) < .2):
         st.info("当前首位结果的对象或视觉证据有限。可缩小参考框、调整目标词，或增加候选数量。")
@@ -253,42 +222,15 @@ def _results(settings, gallery, reference, query, results, timing, calibration, 
         st.caption(f"编码 {timing['encode_ms']:.1f} ms · 索引召回 {timing['recall_ms']:.1f} ms · "
                    f"排序 {timing['rank_ms']:.1f} ms")
         st.metric("检索流水线", f"{timing['total_ms']:.1f} ms")
-        if timing.get("phase5"):
+        if timing.get("local_match"):
             st.caption(f"精排候选 {timing['shortlist']} · Patch 提取和缓存 {timing.get('patch_io_and_extract_ms',0):.1f} ms"
                        f" · 局部匹配 {timing.get('local_match_ms',0):.1f} ms")
-            if "qwen_ms" in timing:
-                st.caption(f"Qwen 精排 {timing['qwen_ms']:.1f} ms · 模型准备 {timing['qwen_model_ready_ms']:.1f} ms")
         elif FINAL in results:
             st.caption(f"区域证据 {timing['cached_evidence_ms']:.1f} ms · "
                        f"重定位 {timing['redetect_ms']:.1f} ms · 融合 {timing['fusion_ms']:.1f} ms")
         else:
             st.caption(f"同对象弱项融合 · α={calibration.alpha:g} β={calibration.beta:g} λ={calibration.penalty:g}")
     _evidence(settings, gallery, reference, query, results, key=evidence_key, extra_reference=extra_reference)
-
-
-def _report_replay(settings, gallery, replay):
-    photos = {photo.id: photo for photo in gallery.photos}
-    reference = decode_image(gallery.raw(photos[replay["reference_id"]]))
-    query = Query(tuple(replay["bbox"]), replay["facet"], replay["target_text"], replay.get("scene_text", ""))
-    history = replay["report_replay"]
-    st.subheader("报告中的检索结果")
-    size_label = "共同候选池" if history.get("review_protocol") in ("compact-fixed-pool", "paco-proxy-fixed", "phase5-proxy-fixed") else "每路候选"
-    st.caption(f"{history['run_id']} · {history['protocol']} · {size_label} {history['depth']}")
-    methods = list(history["rankings"])
-    method = st.selectbox("报告方法", methods, index=methods.index(phase5_views.ALM) if phase5_views.ALM in methods else (methods.index(FINAL) if FINAL in methods else 0),
-                          key=f"cue-report-method-{replay['id']}")
-    fields = Match.__dataclass_fields__
-    if method == "Qwen-TV":
-        by_id = {photo.id: i for i, photo in enumerate(gallery.photos)}
-        hits = [Match(by_id[row["image_id"]], row["score"], None, None, status="Qwen relevance score")
-                for row in history["rankings"][method]]
-    else:
-        hits = [Match(**{field: row[field] for field in fields if field in row})
-                for row in history["rankings"][method]]
-    if not hits:
-        st.info("该方法在本查询中没有返回结果。")
-        return
-    _evidence(settings, gallery, reference, query, {method: hits}, key=f"cue-report-evidence-{replay['id']}")
 
 
 def workbench(settings):
@@ -308,12 +250,9 @@ def workbench(settings):
         if replay and replay["gallery_key"] != info["key"]:
             replay = None
         frozen = _frozen_for(settings, info)
-        phase5 = phase5_views.configuration(settings, path)
+        style_config = style_matching.configuration(settings, path)
         if info["protocol"] == "grid-proposals":
             st.caption("当前图库使用网格定位。对象身份显示 Unknown。")
-        if replay and replay.get("report_replay"):
-            _report_replay(settings, _gallery(path, None), replay)
-            st.divider()
         left, right = st.columns((1.08, 1))
         with left:
             gallery = _gallery(path, None)
@@ -347,14 +286,12 @@ def workbench(settings):
                                  format_func=FACETS.get, key=f"cue-facet-{case_id}")
             pattern_color = facet == "pattern" and st.checkbox("纹理匹配同时考虑配色", key=f"cue-color-{case_id}")
             algorithm = st.selectbox("FAISS 索引", info["algorithms"], key=f"cue-index-{info['key']}")
-            options = ((phase5_views.ALM, FINAL) if phase5 is not None and info["protocol"] == "catalog-image-only" else
-                       (FINAL, JOINT, phase5_views.ALM) if phase5 is not None and frozen else
+            options = ((style_matching.ALM, FINAL) if style_config is not None and info["protocol"] == "catalog-image-only" else
+                       (FINAL, JOINT, style_matching.ALM) if style_config is not None and frozen else
                        (FINAL, JOINT) if frozen else (JOINT,))
-            if phase5 and phase5_views.qwen_available(settings):
-                options += ("Qwen-TV",)
             joint_method = st.selectbox("联合排序", options, key=f"cue-joint-{info['key']}")
-            if joint_method == phase5_views.ALM:
-                chosen = phase5["facets"].get(facet)
+            if joint_method == style_matching.ALM:
+                chosen = style_config["facets"].get(facet)
                 if not chosen or chosen["lambda"] == 0:
                     st.caption("此图库的该属性仅提供文字回退。")
             if frozen and joint_method == FINAL:
@@ -365,15 +302,6 @@ def workbench(settings):
             k = st.select_slider("每路展示图片数", (1, 2, 3, 4, 5, 6), value=3, key="cue-top-k")
             submitted = st.button("搜索", type="primary", key="cue-submit")
         calibration = Calibration(visual=VISUAL_DEFAULTS[facet])
-        for report_file in sorted(settings.results.glob("v2-cuelens-quality-*.json"), reverse=True):
-            try:
-                config = read_json(report_file)["config"]
-                if info["key"] in (config["gallery"]["key"], config["validation_key"]):
-                    calibration = Calibration(**config["calibration"])
-                    calibration = replace(calibration, visual=config["visual_bounds"].get(facet, VISUAL_DEFAULTS[facet]))
-                    break
-            except (OSError, KeyError, ValueError, TypeError):
-                continue
         query = Query(box, facet, target, scene, ref_id,
                       tuple(replay.get("exclude_ids", [])) if replay and ref_id == replay["reference_id"] else (),
                       include_pattern_color=pattern_color, extra_box=extra_box, extra_facet=extra_facet)
@@ -394,20 +322,19 @@ def workbench(settings):
                         st.info("当前环境无法加载目标重定位器。检索继续使用图库区域证据。")
                 engine = Search(_gallery(path, algorithm), encoder, appearance, algorithm,
                                 optimized=frozen["parameters"] if frozen else None, redetector=redetector)
-                phase5_live = phase5 and (joint_method in (phase5_views.ALM, "Qwen-TV") or frozen is None)
-                if phase5_live and extra_image is None and not scene.strip():
+                style_active = style_config and joint_method == style_matching.ALM
+                if style_active and extra_image is None and not scene.strip():
                     try:
-                        results, timing = phase5_views.live(settings, engine, phase5, query, image, raw,
+                        results, timing = style_matching.live(settings, engine, style_config, query, image, raw,
                                                            max(depth,k), k, joint_method)
-                    except (ImportError, OSError, ValueError, RuntimeError, KeyError) as phase5_error:
-                        unavailable = "Qwen 精排" if joint_method == "Qwen-TV" else "局部证据"
-                        st.warning(f"{unavailable}暂不可用，已改用基础检索。{phase5_error}")
+                    except (ImportError, OSError, ValueError, RuntimeError, KeyError) as matching_error:
+                        st.warning(f"局部证据暂不可用，已改用基础检索。{matching_error}")
                         fallback = FINAL if frozen else JOINT
                         results, timing = engine.run(query, image, k, max(depth,k), calibration,
                                                      methods=(TEXT,IMAGE,fallback))
                 else:
                     selected = joint_method
-                    if phase5_live:
+                    if style_active:
                         selected = FINAL if frozen else JOINT
                         st.info("场景或第二参考图使用现有联合排序。")
                     results, timing = engine.run(query, image, k, max(depth,k), calibration,

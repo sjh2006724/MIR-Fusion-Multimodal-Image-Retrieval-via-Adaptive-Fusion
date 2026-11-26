@@ -1,0 +1,85 @@
+{
+  "method_version": "acbr-v2",
+  "gallery_keys": {
+    "test": "c07069c393f0dabc685c",
+    "val": "73f81e7cc34beeda9427"
+  },
+  "parameters": {
+    "confidence_min": 0.25,
+    "confidence_strong": 0.45,
+    "feature_choice": {
+      "appearance": "DINOv2 raw cosine",
+      "color": "Hue\u2013value Hellinger",
+      "pattern": "LBP histogram"
+    },
+    "fixed_final_weight": 0.25,
+    "fixed_weight": 0.5,
+    "generic": {
+      "appearance": [
+        0.10627807676792145,
+        0.060721887698905026
+      ],
+      "color": [
+        0.09641951322555542,
+        0.06000029431148008
+      ],
+      "pattern": [
+        0.11737655103206635,
+        0.06085302934727885
+      ]
+    },
+    "lambda_by_facet": {
+      "appearance": 0.0,
+      "color": 0.25,
+      "pattern": 0.0
+    },
+    "local": [
+      0.1886577010154724,
+      0.02849224108186635
+    ],
+    "local_floor": 0.1886577010154724,
+    "model_version": "acbr-v2",
+    "neutral": 0.5,
+    "redetect_floor": 0.22510738670825958,
+    "redetect_limit": 5,
+    "reliability_rule": "E0 dev >= 40 pairs and Acc_pair >= .55; both deterministic halves >= .50",
+    "reliable": {
+      "appearance": false,
+      "color": true,
+      "pattern": false
+    },
+    "selected_visual": {
+      "appearance": [
+        0.10627807676792145,
+        0.060721887698905026
+      ],
+      "color": [
+        0.2055162638425827,
+        0.1484053683551875
+      ],
+      "pattern": [
+        0.9786202311515808,
+        0.02
+      ]
+    },
+    "text": [
+      0.22510738670825958,
+      0.031643924726681275
+    ],
+    "visual": {
+      "appearance": [
+        0.10627807676792145,
+        0.060721887698905026
+      ],
+      "color": [
+        0.1239415630698204,
+        0.1141072530299425
+      ],
+      "pattern": [
+        0.9430351853370667,
+        0.024530101906169544
+      ]
+    }
+  },
+  "redetect": true
+}

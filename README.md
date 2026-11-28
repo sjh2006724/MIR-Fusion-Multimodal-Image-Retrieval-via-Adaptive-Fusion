@@ -1,4 +1,4 @@
-# CueLens · 组合图像检索
+# MIR-Fusion Studio · 组合图像检索
 
 当前分支提供 Phase 11 的算法、Demo 和可重跑实验。在 FashionIQ 同类别图库中，用参考服装和英文修改指令检索目标。工作台默认使用 **CSMCIR + CLIP4Cir 等权 RRF**。扩展 RER、条件查询、CCM 和条件召回可在 Experiments 查看。330 条独立评价上，等权 RRF 的 M 为 66.67%，RER@300 为 68.33%，条件均值残差为 65.61%。本轮开发门控未选出替换默认算法的 Phase 11 配置。
 
@@ -14,7 +14,7 @@ python -m venv .venv
 .\start_cuelens.ps1
 ~~~
 
-浏览器打开 [CueLens](http://localhost:8502/)。Overview 展示当前算法，Experiments 可直接查看 E1–E5 的真实结果。图片回放需要本地 FashionIQ 图像。也可使用通用命令 `python -m streamlit run app.py --server.port 8502`。
+浏览器打开 [MIR-Fusion Studio](http://localhost:8502/)。首页可一键载入 FashionIQ 真实查询案例，检索工作台支持 CSMCIR MaxSim、CLIP4Cir、等权 RRF 和主导分支 RRF，并以图片卡片展示结果。Experiments 可查看 E1–E5 的真实结果。图片回放需要本地 FashionIQ 图像。也可使用通用命令 `python -m streamlit run app.py --server.port 8502`。
 
 若在支持 CUDA 13.0 的驱动环境中复现，可在安装其余依赖前，用官方 wheel 安装实验版本。其他 CUDA 环境应按 PyTorch 的安装指引选择匹配驱动的 wheel。
 

@@ -8,7 +8,7 @@ import streamlit as st
 from cuelens.gallery import available_galleries
 from utils.cache import available_caches
 from web.common import page_heading
-from web.cir_experiments import overview, experiments
+from web.cir_experiments import overview, experiments, replay
 from web.cir_search import search as cir_search
 from web.cuelens_search import examples, workbench
 from web.search import search_page
@@ -19,7 +19,14 @@ FLICKR = "传统文本 / 整图搜索"
 
 
 def search_hub(settings):
-    page_heading("Search", "检索工作台", "选择属性修改、跨类别样式参考或 Flickr30K 单模态检索。")
+    page_heading("MIR-Fusion Studio", "检索工作台", "组合图文搜索、跨类别样式参考与 Flickr30K 图文检索。")
+    requested = st.session_state.pop("studio-example", None)
+    requested_mode = st.session_state.pop("studio-mode", None)
+    if requested:
+        st.session_state["cue-mode"] = CIR
+        st.session_state["v9-input"] = requested
+    elif requested_mode:
+        st.session_state["cue-mode"] = requested_mode
     mode = st.radio("搜索任务", (CIR, STYLE, FLICKR), horizontal=True, key="cue-mode")
     if mode == CIR:
         cir_search(settings)

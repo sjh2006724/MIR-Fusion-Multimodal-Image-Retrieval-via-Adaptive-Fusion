@@ -1,14 +1,15 @@
 
 import pandas as pd
 import streamlit as st
-from cuelens.cir.retrieval import EQUAL, MATURE
+from cuelens.cir.retrieval import DOM, EQUAL, MATURE
 from cuelens.cir.dataset import CATEGORIES
-from cuelens.cir.metrics import jsonl
+from cuelens.cir.metrics import SUP, jsonl
 
 CATEGORY = {"dress":"连衣裙 · dress","shirt":"衬衫 · shirt","toptee":"上衣 · toptee"}
 
 def name(method):
-    return {MATURE:"CSMCIR MaxSim",EQUAL:"双路等权 RRF"}.get(method,method)
+    return {MATURE:"CSMCIR MaxSim",SUP:"CLIP4Cir",EQUAL:"双路等权 RRF",
+            DOM:"主导分支 RRF"}.get(method,method)
 
 def percent(value):
     return f"{value:.2%}"
@@ -18,7 +19,7 @@ def read_cases(path, digest, ids):
     return {r["id"]:r for r in jsonl(path) if r["id"] in ids}
 
 
-QUESTIONS = ("RQ1 图文信息", "RQ2 多向量聚合", "RQ3 可靠性排序", "RQ4 质量与效率")
+QUESTIONS = ("RQ1 图文信息", "RQ2 多向量聚合", "RQ3 可靠性排序", "RQ4 质量与效率", "RQ5 数据洞察")
 
 
 TRAITS = {"color": "颜色", "structure": "服装结构", "pattern": "图案", "relative": "相对修改",
@@ -75,17 +76,38 @@ EXAMPLES = (
 def product_tile(data,item):
     from PIL import Image, ImageOps
     original=data.image(item["image_id"])
-    tile=ImageOps.contain(original,(200,230))
-    canvas=Image.new("RGB",(200,230),"#ffffff")
-    canvas.paste(tile,((200-tile.width)//2,(230-tile.height)//2))
+    tile=ImageOps.contain(original,(280,320))
+    canvas=Image.new("RGB",(280,320),"#f4f2ed")
+    canvas.paste(tile,((280-tile.width)//2,(320-tile.height)//2))
     return canvas
 
 
-def cards(data,items,labels=None,columns=5):
+@st.dialog("检索结果详情", width="large")
+def image_detail(data, item):
+    image, details = st.columns([.9, 1.1], gap="large")
+    image.image(data.image(item["image_id"]), width="stretch")
+    with details:
+        st.markdown(f"### Rank #{item['rank']}")
+        st.caption(f"图库图片 ID · {item['image_id']}")
+        st.caption("检索分数属于当前排序方法，不能视作匹配概率。")
+        if "score" in item:
+            st.metric("当前排序分数", f"{item['score']:.4f}")
+        for method, rank in item.get("source_ranks", {}).items():
+            st.markdown(f"**{name(method)}**　#{rank:,}")
+
+
+def cards(data,items,labels=None,columns=4,prefix="match"):
     labels=labels or {}
     for start in range(0,len(items),columns):
         group=items[start:start+columns]
-        for col,item in zip(st.columns(columns),group):
-            with col:
-                st.image(product_tile(data,item),width="stretch")
-                st.caption(f"第 {item['rank']} 名" + (f" · {labels[item['image_id']]['label']}" if item["image_id"] in labels else ""))
+        for col, item in zip(st.columns(columns), group):
+            with col, st.container(border=True):
+                st.markdown(f'<div class="result-rank">排名 <b>#{item["rank"]:02d}</b></div>',
+                            unsafe_allow_html=True)
+                try:
+                    st.image(product_tile(data, item), width="stretch")
+                except (OSError, KeyError, ValueError):
+                    st.caption("图库图片暂不可用")
+                st.caption(labels.get(item["image_id"], {}).get("label", item["image_id"]))
+                if st.button("查看图片", key=f"{prefix}-{item['image_id']}", width="stretch"):
+                    image_detail(data, item)

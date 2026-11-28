@@ -148,7 +148,7 @@ def interaction_lab(settings, data, source_rows, image, raw, reference, category
                 comparison_panel(data, output[4], edit)
 
 
-def search(settings):
+def search(settings, *, show_text_baseline=True):
     try:
         data = Data(settings)
     except FileNotFoundError:
@@ -204,7 +204,7 @@ def search(settings):
         selected_method = st.selectbox("排序方法", tuple(dict.fromkeys(methods)),
                                        format_func=method_name, key="v10-method")
         result_count = st.select_slider("显示结果数", options=(5, 10, 20), value=10, key="v10-count")
-        compare_text = st.checkbox("同时显示纯文字基线", key="v9-compare")
+        compare_text = show_text_baseline and st.checkbox("同时显示纯文字基线", key="v9-compare")
         image = None
         if raw:
             try:

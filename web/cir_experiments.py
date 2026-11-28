@@ -166,7 +166,7 @@ def overview(settings, search_page, replay_page):
         st.caption("CIR-CARE 为研究候选。页面中的正式对照采用冻结的 FashionIQ 协议。")
 
 
-def replay(settings):
+def replay(settings, *, show_text_control=True):
     page_heading("FashionIQ · Phase 11", "一条指令，两张参考图",
                  "查看冻结的换图实验，比较同一句修改指令下的 Top-3 结果与官方目标排名。")
     rows = visual_rows(settings)
@@ -193,10 +193,11 @@ def replay(settings):
     st.metric("RER 相对 CSMCIR MaxSim 的官方目标名次变化",
               f"{after:,} 位", delta=f"上升 {delta:,} 位" if delta > 0 else f"下降 {abs(delta):,} 位" if delta < 0 else "名次不变")
 
-    arms = ((method + " / correct", "原参考图 + 修改指令"),
-            (method + " / wrong", "替换参考图 + 修改指令"),
-            (TEXT, "仅使用修改指令"))
-    for column, (key, label) in zip(st.columns(3), arms, strict=True):
+    arms = [(method + " / correct", "原参考图 + 修改指令"),
+            (method + " / wrong", "替换参考图 + 修改指令")]
+    if show_text_control:
+        arms.append((TEXT, "仅使用修改指令"))
+    for column, (key, label) in zip(st.columns(len(arms)), arms, strict=True):
         result = row["methods"][key]
         rank = result["target_rank"]
         with column, st.container(border=True):
@@ -205,7 +206,8 @@ def replay(settings):
             items = "".join(photo(data, hit["image_id"], f"第 {hit['rank']} 名")
                             for hit in result["top"][:3])
             st.html(f'<div class="replay-results">{items}</div>')
-    st.caption("来源为 Phase 11 E3 的 60 条配对查询。三组共用候选池并排除两张参考图，保留原官方目标。单案例的名次变化用于回放，不代表整体方法优劣。")
+    st.caption("来源为 Phase 11 E3 的 60 条配对查询。各条件共用候选池并排除两张参考图，保留原官方目标。"
+               "单案例用于回放，整体差异见实验统计。")
 
 
 def replay_data(settings):

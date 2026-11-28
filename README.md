@@ -11,10 +11,12 @@ git clone --branch feature-update https://github.com/sjh2006724/VectoSearch-Mult
 cd VectoSearch-Multimodal-Semantic-Image-Retrieval
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\start_cuelens.ps1
+.\start_showcase.ps1
 ~~~
 
-浏览器打开 [MIR-Fusion Studio](http://localhost:8502/)。首页可一键载入 FashionIQ 真实查询案例，检索工作台支持 CSMCIR MaxSim、CLIP4Cir、等权 RRF 和主导分支 RRF，并以图片卡片展示结果。Experiments 可查看 E1–E5 的真实结果。图片回放需要本地 FashionIQ 图像。也可使用通用命令 `python -m streamlit run app.py --server.port 8502`。
+浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。首页可以载入 FashionIQ 真实查询案例。在侧边栏切换检索工作台、案例回放、E1–E5 实验结果与技术架构。冻结指标随代码发布，图片展示和实时检索所需的本地资产见下节。
+
+Windows 上建议在较短的目录下克隆，避免 PyTorch 安装遇到路径长度限制。也可运行 `python -m streamlit run app_showcase.py --server.port 8503`。如需启动原版 Demo，运行 `.\start_cuelens.ps1`（8502）。
 
 若在支持 CUDA 13.0 的驱动环境中复现，可在安装其余依赖前，用官方 wheel 安装实验版本。其他 CUDA 环境应按 PyTorch 的安装指引选择匹配驱动的 wheel。
 

@@ -1,5 +1,8 @@
 """FashionIQ composed search and optional live image/text comparisons."""
+from gc import collect
 from hashlib import sha256
+from os import getenv
+from threading import Lock
 from time import perf_counter
 
 import streamlit as st
@@ -10,6 +13,7 @@ from cuelens.cir.gallery import Gallery
 from cuelens.cir.metrics import SUP, exact
 from cuelens.cir.protocol import REPORTS
 from cuelens.cir.retrieval import DOM, EQUAL, MATURE, Ranker
+from cuelens.cir_dual.live import QWEN, Live, available as available_dual
 from models.clip_encoder import ClipEncoder
 from utils.cache import read_json
 from utils.data_loader import decode_image
@@ -21,6 +25,45 @@ from web.cir_widgets import CATEGORY, EXAMPLES, cards, name as method_name
 def engine_for(settings):
     data = Data(settings)
     return Ranker(settings, data, (SUP, MATURE))
+
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def dual_workstation(settings):
+    return Lock(), {}
+
+
+def release_dual(settings):
+    lock, state = dual_workstation(settings)
+    with lock:
+        if state:
+            import torch
+            state.clear()
+            collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+
+def retrieve_dual(settings, method, image, captions, category, excluded, count):
+    import torch
+
+    lock, state = dual_workstation(settings)
+    with lock:
+        if state.get("method") != method:
+            state.clear()
+            collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            base_device = getenv("VECTO_DUAL_QWEN_BASE_DEVICE") if method == QWEN else None
+            if method == QWEN and base_device is None and torch.cuda.is_available():
+                free_bytes, _ = torch.cuda.mem_get_info()
+                if free_bytes < 8 * 1024**3:
+                    base_device = "cpu"
+            engine = Live(settings, Data(settings), method, base_device=base_device)
+            state.update(method=method, engine=engine)
+        engine = state["engine"]
+        result = engine.rank(image, captions, category, excluded, count=count)
+        result["devices"] = {"CSMCIR": str(engine.base.model.device), "辅助模型": engine.encoder.device}
+        return result
 
 
 @st.cache_resource(show_spinner=False, max_entries=3)
@@ -200,7 +243,8 @@ def search(settings, *, show_text_baseline=True):
                               on_click=lambda value=prompt: st.session_state.__setitem__("v9-edit", value),
                               width="stretch")
 
-        methods = (config["live_default"], MATURE, SUP, EQUAL, DOM)
+        dual_methods = available_dual(settings)
+        methods = (config["live_default"], MATURE, *dual_methods, SUP, EQUAL, DOM)
         selected_method = st.selectbox("排序方法", tuple(dict.fromkeys(methods)),
                                        format_func=method_name, key="v10-method")
         result_count = st.select_slider("显示结果数", options=(5, 10, 20), value=10, key="v10-count")
@@ -225,17 +269,31 @@ def search(settings, *, show_text_baseline=True):
             started = perf_counter()
             try:
                 with st.spinner(f"正在检索 · {method_name(selected_method)}"):
-                    engine = engine_for(settings)
                     excluded_reference = reference or next(
                         (image_id for image_id in data.ids(category, "full")
                          if data.files[image_id]["sha256"] == token[0]), None)
                     excluded = (excluded_reference,) if excluded_reference else ()
                     captions = query.captions if query and edit == query.edit else (edit,)
-                    engine.phase.clear()
-                    ids, rankings = engine.rank(image, captions, category, excluded, (selected_method,))
-                    results = first_hits(ids, rankings[selected_method], result_count)
-                    source_ranks(ids, {key: value for key, value in rankings.items()
-                                       if key in (SUP, MATURE)}, results)
+                    detail = {}
+                    if selected_method in dual_methods:
+                        computed = retrieve_dual(settings, selected_method, image, captions, category, excluded, result_count)
+                        results, timing = computed["hits"], computed["timing"]
+                        detail = {"实际使用的查询视角": computed["views"], "反事实": computed["counterfactual"],
+                                  "模型设备": computed["devices"],
+                                  "候选证据": {hit["image_id"]: {k: v for k, v in hit.items()
+                                                   if k in ("score_components", "auxiliary_routes", "in_reranking_pool",
+                                                            "from_outside_base_window")} for hit in results}}
+                        conditions = computed["conditions"]
+                    else:
+                        if dual_methods:
+                            release_dual(settings)
+                        engine = engine_for(settings)
+                        engine.phase.clear()
+                        ids, rankings = engine.rank(image, captions, category, excluded, (selected_method,))
+                        results = first_hits(ids, rankings[selected_method], result_count)
+                        source_ranks(ids, {key: value for key, value in rankings.items()
+                                           if key in (SUP, MATURE)}, results)
+                        timing, conditions = dict(engine.phase), construction(category, captions)
                     baseline = []
                     if compare_text:
                         encoder, gallery = text_for(settings, category)
@@ -245,7 +303,7 @@ def search(settings, *, show_text_baseline=True):
                     token,
                     {"method": selected_method, "results": results, "comparison": baseline,
                      "elapsed": (perf_counter() - started) * 1000,
-                     "conditions": construction(category, captions), "timing": dict(engine.phase)},
+                     "conditions": conditions, "timing": timing, "details": detail},
                 )
             except (OSError, ValueError, RuntimeError, KeyError, ImportError) as exc:
                 st.error(f"{method_name(selected_method)} 暂无法检索。{exc}")
@@ -262,11 +320,11 @@ def search(settings, *, show_text_baseline=True):
             with st.expander("检索计时与候选名次"):
                 st.json({"阶段耗时_ms": result["timing"], "查询条件": result["conditions"],
                          "分支名次": {hit["image_id"]: hit.get("source_ranks", {})
-                                      for hit in result["results"]}})
+                                      for hit in result["results"]}, **result.get("details", {})})
         else:
             st.markdown('<div class="search-empty"><span>01 — 02</span><h2>Start with an image.<br>Search with intent.</h2>'
                         '<p>上传或选择一张参考图，写下你希望改变的细节。检索结果会出现在这里。</p></div>',
                         unsafe_allow_html=True)
 
-    if image is not None and edit.strip():
+    if image is not None and edit.strip() and selected_method not in dual_methods:
         interaction_lab(settings, data, source_rows, image, raw, reference, category, edit, selected_method)

@@ -5,7 +5,7 @@ from functools import partial
 import streamlit as st
 
 from config import ROOT, Settings
-from web.cir_experiments import replay
+from web.cir_dual_study import replay
 from web.showcase_architecture import showcase_architecture
 from web.showcase_experiments import showcase_experiments
 from web.showcase_overview import showcase_overview
@@ -25,7 +25,7 @@ experiments_page = st.Page(partial(showcase_experiments, settings), title="实�
                            icon=":material/bar_chart:", url_path="experiments")
 architecture_page = st.Page(showcase_architecture, title="技术架构",
                             icon=":material/account_tree:", url_path="architecture")
-home_page = st.Page(partial(showcase_overview, settings, search_page, replay_page), title="首页",
+home_page = st.Page(partial(showcase_overview, settings, search_page, replay_page, experiments_page), title="首页",
                     icon=":material/storefront:", default=True)
 
 current = st.navigation([home_page, search_page, replay_page, experiments_page, architecture_page],

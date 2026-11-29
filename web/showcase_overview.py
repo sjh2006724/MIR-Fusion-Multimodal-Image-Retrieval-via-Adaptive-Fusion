@@ -7,6 +7,7 @@ import streamlit as st
 from cuelens.cir.retrieval import EQUAL
 from web.cir_experiments import DEMO_CASES, demo_data, photo, visual_rows
 from web.cir_widgets import CATEGORY
+from web.cir_dual_study import overview as dual_overview
 
 
 def _pair(data, row):
@@ -25,7 +26,7 @@ def _open_case(row, search_page):
     st.switch_page(search_page)
 
 
-def showcase_overview(settings, search_page, replay_page):
+def showcase_overview(settings, search_page, replay_page, experiments_page):
     rows = visual_rows(settings)
     data = demo_data(settings)
     cases = [(label, rows[query_id]) for query_id, label in DEMO_CASES.items()]
@@ -48,11 +49,13 @@ def showcase_overview(settings, search_page, replay_page):
         launch, replay, _ = st.columns([1, 1, 1.45], gap="medium")
         if launch.button("试用图文检索", type="primary", width="stretch"):
             _open_case(featured, search_page)
-        replay.page_link(replay_page, label="比较换图后的结果", icon=":material/compare:", width="stretch")
+        replay.page_link(replay_page, label="查看检索回放", icon=":material/compare:", width="stretch")
+
+    dual_overview(settings, experiments_page)
 
     st.html(
         '<header class="sc-section"><h2>挑一个案例</h2>'
-        '<p>不同服装、不同修改意图。每张卡片展示冻结实验中的真实第一名。</p></header>'
+        '<p>Phase 11 等权 RRF 回放，展示不同服装与指令的真实第一名。</p></header>'
     )
     with st.container(key="sc-case-grid"):
         for column, (label, row) in zip(st.columns(3, gap="medium"), cases, strict=True):
@@ -71,7 +74,7 @@ def showcase_overview(settings, search_page, replay_page):
                 )
                 if st.button("用这张图检索", key=f"sc-case-{row['id']}", width="stretch"):
                     _open_case(row, search_page)
-    st.caption("以上为演示案例。全部 60 条配对查询的统计见「实验结果」。")
+    st.caption("Phase 11 的 60 条配对换图统计见「实验结果 → Phase 11 归档」。")
 
     st.html(
         '<section class="sc-motivation"><h2>为什么要把图片和文字一起用？</h2>'

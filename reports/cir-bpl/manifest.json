@@ -1,0 +1,10 @@
+{
+  "files": {
+    "experiment-design.json": "2ca341938e42a99491c0fd54d45489e35040eac9b0f26f62cb5a7dad95a5cd21",
+    "frozen.json": "815091774895d6a92a14c709d6871c7aeb7f08c514471209c5706d4e4043c2d5",
+    "research.json": "f2d0497b0295923e958565eaf860abf78213176fc0c5055d455e31036256a5d7",
+    "supervision-manifest.json": "61337b7c48d344f6b5794fb28c948450b0eb606cffa37c3a6792b9700dabb533",
+    "training-targets.json": "a087d6ecb57df7fc068135ee3086f99d17aa333407bfb00d3d6d505e25a65638",
+    "weights.json": "67e76cb8da741937e5082e13f8c51ccb8bb81964522b656be951ca01bb0c8033"
+  }
+}

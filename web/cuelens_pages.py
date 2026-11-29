@@ -8,7 +8,10 @@ import streamlit as st
 from cuelens.gallery import available_galleries
 from utils.cache import available_caches
 from web.common import page_heading
-from web.cir_experiments import overview, experiments, replay
+from web.cir_experiments import overview as original_overview, experiments
+from web.cir_dual_study import LATEST, experiments as dual_experiments, overview as dual_overview, replay
+from web.bpl_research import BPL_EDITION, experiments as bpl_experiments
+from web.ser_research import RESEARCH, edition, experiments as ser_experiments
 from web.cir_search import search as cir_search
 from web.cuelens_search import examples, workbench
 from web.search import search_page
@@ -53,6 +56,22 @@ def search_hub(settings):
     workbench(settings)
 
 
+def overview(settings, search_page, replay_page):
+    dual_overview(settings)
+    original_overview(settings, search_page, replay_page)
+
+
 def experiments_page(settings, search_page):
+    selected = edition(settings, "original-experiment-edition")
+    if selected == BPL_EDITION:
+        bpl_experiments(settings)
+        return
+    if selected == RESEARCH:
+        ser_experiments(settings)
+        return
+    if selected == LATEST:
+        page_heading("双模型研究", "ACM 与 ICR 实验结果", "同类完整图库，独立留出查询")
+        dual_experiments(settings)
+        return
     page_heading("Experiments", "实验与结果分析", "在相同图库和查询上比较组合检索与条件排序。")
     experiments(settings)

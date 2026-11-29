@@ -9,6 +9,9 @@ from cuelens.cir.ranking import union_name
 from cuelens.cir.retrieval import MATURE
 from cuelens.cir.scoring import FIXED
 from web.cir_experiments import report, rq2
+from web.cir_dual_study import LATEST, experiments as dual_experiments
+from web.bpl_research import BPL_EDITION, experiments as bpl_experiments
+from web.ser_research import RESEARCH, edition, experiments as ser_experiments
 from web.cir_widgets import CATEGORY, name, paired_table, scope, table
 from web.common import page_heading
 
@@ -132,6 +135,17 @@ def _research(settings, e2, e5):
 
 
 def showcase_experiments(settings):
+    selected = edition(settings, "showcase-experiment-edition")
+    if selected == BPL_EDITION:
+        bpl_experiments(settings)
+        return
+    if selected == RESEARCH:
+        ser_experiments(settings)
+        return
+    if selected == LATEST:
+        page_heading("双模型研究", "ACM 与 ICR 实验结果", "同类完整图库，独立留出查询")
+        dual_experiments(settings)
+        return
     e1, e2, e3, e4, e5 = (report(settings, key) for key in ("e1", "e2", "e3", "e4", "e5"))
     page_heading("Phase 11 · 冻结实验", "检索效果，有数据可查", scope(e1))
     section = st.segmented_control("实验视角", ("召回质量", "图片的价值", "预算与延迟", "消融与门控"),

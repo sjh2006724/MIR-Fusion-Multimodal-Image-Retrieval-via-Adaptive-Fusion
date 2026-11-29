@@ -1,6 +1,6 @@
 # MIR-Fusion Studio · 组合图像检索
 
-当前分支提供 Phase 11 的算法、Demo 和可重跑实验。在 FashionIQ 同类别图库中，用参考服装和英文修改指令检索目标。工作台默认使用 **CSMCIR + CLIP4Cir 等权 RRF**。扩展 RER、条件查询、CCM 和条件召回可在 Experiments 查看。330 条独立评价上，等权 RRF 的 M 为 66.67%，RER@300 为 68.33%，条件均值残差为 65.61%。本轮开发门控未选出替换默认算法的 Phase 11 配置。
+当前分支提供 Phase 11 的默认算法、Demo 和可重跑实验，新增 ACM／ICR 双模型研究及其独立评价。在 FashionIQ 同类别图库中，用参考服装和英文修改指令检索目标。工作台默认使用 **CSMCIR + CLIP4Cir 等权 RRF**。扩展 RER、条件查询、CCM 和条件召回可在 Experiments 查看。330 条独立评价上，等权 RRF 的 M 为 66.67%，RER@300 为 68.33%，条件均值残差为 65.61%。本轮开发门控未选出替换默认算法的 Phase 11 配置。
 
 ## 安装与启动
 
@@ -14,7 +14,7 @@ python -m venv .venv
 .\start_showcase.ps1
 ~~~
 
-浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。首页可以载入 FashionIQ 真实查询案例。在侧边栏切换检索工作台、案例回放、E1–E5 实验结果与技术架构。冻结指标随代码发布，图片展示和实时检索所需的本地资产见下节。
+浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。首页可以载入 FashionIQ 真实查询案例。在侧边栏切换检索工作台、案例回放、实验结果和技术架构。首页展示本轮 ACM／ICR 与 CSMCIR 的主指标。实验结果页默认展示 BPL 研究，可切换 SER、ACM／ICR E1–E7 与 Phase 11。案例回放仍可比较同一查询的三个冻结结果。冻结指标随代码发布，图片展示和实时检索所需的本地资产见下节。
 
 Windows 上建议在较短的目录下克隆，避免 PyTorch 安装遇到路径长度限制。也可运行 `python -m streamlit run app_showcase.py --server.port 8503`。如需启动原版 Demo，运行 `.\start_cuelens.ps1`（8502）。
 
@@ -54,3 +54,85 @@ $env:VECTO_DEVICE='cuda'
 迁移已建样式图库时，请一并复制图库清单引用的原图目录（如 `data_paco/` 或 `data_phase5/`）和相应视觉权重。图库内的相对图片路径以项目根目录为基准。
 
 可通过 `python download_dataset.py --help` 查看 Flickr30K 数据准备入口。PACO 图库的可调输入见 `python -m cuelens.build --help`。运行 `python -m unittest discover -s tests` 可检查发布配置、算法和无资产时的 Demo 入口。
+
+## 双模型研究复现 · ACM 与 ICR
+
+新研究以 CSMCIR MaxSim 为共用主干。ACM 从 FashionSigLIP 抽取服装属性对比以及参考图相对变化。ICR 从 Qwen3-VL-Embedding 提取完整图文和可用的条件视角，复用预编码图库。两条路线分别比较，当前 Phase 11 在线等权 RRF 继续作为工作台默认方法。
+
+先按上节完成 FashionIQ 和 CSMCIR 资产准备。建议在 PowerShell 中使用同一 CUDA Python 环境，增量模型原始权重约 5.1 GB，下载暂存和特征块另计。复现实验的清单、参数和结果分别存放在 `reports/cir-dual/` 和 `results/cuelens-cir-dual/`。
+
+~~~powershell
+$env:VECTO_DEVICE = 'cuda'
+$env:OMP_NUM_THREADS = '2'
+$env:OPENBLAS_NUM_THREADS = '1'
+python -m pip install 'qwen-vl-utils==0.0.14' 'sentencepiece==0.2.1'
+python -m cuelens.cir_dual.protocol
+python -m cuelens.cir_dual.assets fashion-siglip --range-workers 4
+python -m cuelens.cir_dual.assets qwen-embedding --range-workers 8 --qwen-modelscope
+python -m cuelens.cir_dual.smoke fashion-siglip
+python -m cuelens.cir_dual.smoke qwen-embedding
+python -m cuelens.cir_dual.materialize gallery fashion-siglip
+python -m cuelens.cir_dual.materialize gallery qwen-embedding
+foreach ($modelName in @('base','qwen-embedding')) {
+    foreach ($splitName in @('dev','check')) {
+        python -m cuelens.cir_dual.materialize queries $modelName $splitName
+        if ($LASTEXITCODE -ne 0) { throw "Failed: $modelName $splitName" }
+    }
+}
+python -m cuelens.cir_dual.study freeze
+foreach ($modelName in @('base','qwen-embedding')) {
+    foreach ($splitName in @('test','visual')) {
+        python -m cuelens.cir_dual.materialize queries $modelName $splitName
+        if ($LASTEXITCODE -ne 0) { throw "Failed: $modelName $splitName" }
+    }
+}
+python -m cuelens.cir_dual.study evaluate
+python -m cuelens.cir_dual.visual
+foreach ($method in @('base','fashion','qwen')) {
+    python -m cuelens.cir_dual.efficiency $method
+    if ($LASTEXITCODE -ne 0) { throw "Timing failed: $method" }
+}
+python -m cuelens.cir_dual.efficiency combine
+~~~
+
+`freeze` 在同一结果目录只运行一次。有冻结文件后可直接续跑后续查询。正式评估用新留出的 330 条官方验证集查询，每类 110 条。配置只在 90 条开发查询和 75 条历史开发校验查询上选择。另有 60 条配对输入对照和 30 条在线计时。改图和改方向的对照只计算结果差异，官方目标用于原始输入的召回率。发布模型可能使用过 FashionIQ 验证数据选 checkpoint，本轮独立性指本项目的参数选择与评价隔离。
+
+下载命令从固定版本读取元数据，完整权重校验 SHA-256。Qwen ModelScope 选项可省略，省略时使用 Hugging Face。全图库编码可从已落盘的分块恢复。线上请求的 E6 需要同时加载主干与对应辅助模型。显存不足时可运行 `python -m cuelens.cir_dual.efficiency qwen --base-device cpu`，设备不同的结果应注明。Demo 在可用显存低于 8 GiB 时自动把 Qwen 路线的主干放到 CPU，也可手动设 `$env:VECTO_DUAL_QWEN_BASE_DEVICE='cpu'`。仅浏览实验结果无需载入模型。
+
+`python -m unittest discover -s tests -p 'test_cir_dual.py'` 检查研究算法。进展、已验证结果和限制见 `cuelens_cir_dual_progress.md`。
+
+
+## SER 研究复现
+
+SER 使用上一轮已冻结的图像和查询向量。依次运行
+`python -B -m cuelens.cir_ser.p0`、`python -B -m cuelens.cir_ser.p1`、
+`python -B -m cuelens.cir_ser.report`，在 `results/cuelens-cir-ser/` 生成逐查询信息和研究汇总。
+本轮 SER 未通过采用门控。Demo 的「实验结果 → SER · P0–P1 研究」可查看结果和自动案例。
+详见 [cuelens_ser_progress.md](cuelens_ser_progress.md)。
+
+## BPL 研究
+
+BPL 使用冻结的 CSMCIR 和 Qwen 分数学习前十／前五十边界插入。CPU 五折训练和实际排序结果见 [cuelens_bpl_progress.md](cuelens_bpl_progress.md)。本轮未通过采用门控。打开 Demo 的「实验结果 → BPL · P2 研究」可直接浏览随仓库发布的指标和案例。
+
+### 从干净检出复现 BPL
+
+在项目根目录使用已安装 `requirements.txt` 的 Python。下例使用 Windows 的 `.venv`。先按「资产准备」完成 FashionIQ 和 CSMCIR 全库。已有图库或权重可按该节设置目录复用。额外需要支持 bfloat16 的 CUDA GPU 来补齐 Qwen 资产。轻量训练和浏览报告使用 CPU。
+
+~~~powershell
+$python = '.\.venv\Scripts\python.exe'
+$env:VECTO_DEVICE = 'cuda'
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '2'
+& $python -B -m cuelens.cir_bpl.data verify
+.\start_showcase.ps1 -Mode prepare -PythonExecutable $python
+& $python -m pip install 'qwen-vl-utils==0.0.14' 'sentencepiece==0.2.1'
+& $python -B -m cuelens.cir_dual.assets qwen-embedding --range-workers 8 --qwen-modelscope
+& $python -B -m cuelens.cir_bpl.data supervision
+& $python -B -m cuelens.cir_bpl.data gallery
+& $python -B -m cuelens.cir_bpl.data encode
+& $python -B -m cuelens.cir_bpl.audit
+& $python -B -m cuelens.cir_bpl.study
+& $python -B -m cuelens.cir_bpl.report
+~~~
+
+`supervision` 还原并核验随分支发布的训练清单及官方目标，`gallery` 校验完整 Qwen 缓存或基于固定模型建库，`encode` 仅补齐缺失的完整图文查询向量和 MaxSim 分数。复现 BPL 可以直接使用已发布的双模型协议和 SER 配置。结果写入 `results/cuelens-cir-bpl/`。`reports/cir-bpl/` 中是冻结研究参数、训练清单及发布报告。重新建库时，设备和运行库差异可能引起浮点分数及临界名次变化。

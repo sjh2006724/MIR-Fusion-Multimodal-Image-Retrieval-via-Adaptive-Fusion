@@ -33,8 +33,8 @@ def showcase_overview(settings, search_page, replay_page):
 
     st.html(
         '<section class="sc-hero"><div class="sc-hero-copy">'
-        '<span class="sc-wordmark">MIR / FUSION</span>'
-        '<h1>从一张图，<br>找到<span>想要的款式</span></h1>'
+        '<h1 lang="en">MIR-Fusion: '
+        '<span class="sc-title-description">Multimodal Image Retrieval via Feature Fusion</span></h1>'
         '<p>带上一张参考图，再说出你想改的颜色、图案或剪裁。'
         '检索会同时参考图片的视觉细节和你的修改意图。</p>'
         '<p class="sc-hero-source">FashionIQ · 真实服饰图库</p>'

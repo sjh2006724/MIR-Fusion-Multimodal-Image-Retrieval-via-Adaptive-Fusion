@@ -13,11 +13,12 @@ from web.cir_widgets import CATEGORY, name, paired_table, scope, table
 from web.common import page_heading
 
 
-INK = "#292321"
-WINE = "#782c42"
-ROSE = "#b66676"
-MUTED = "#a99c91"
-GRID = "#e7e0d9"
+INK = "#173531"
+TEAL = "#2ec4b6"
+ORANGE = "#ff9f1c"
+MUTED = "#77968f"
+GRID = "#c8dfdb"
+CHART_FONT = "system-ui, Microsoft YaHei, PingFang SC, sans-serif"
 
 
 def _bars(labels, values, colors, *, percentage=True, axis_title=None):
@@ -32,7 +33,7 @@ def _bars(labels, values, colors, *, percentage=True, axis_title=None):
     fig.update_layout(height=max(206, len(labels) * 43 + 54),
                       margin=dict(l=8, r=34, t=12, b=42),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      bargap=.47, font=dict(color=INK, size=13))
+                      bargap=.47, font=dict(family=CHART_FONT, color=INK, size=13))
     st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
 
 
@@ -48,7 +49,7 @@ def _quality(e1, default):
                       format_func={"M": "M", "r10": "R@10", "r50": "R@50"}.get)
     methods = (SUP, MATURE, default, FIXED, "RER@300")
     labels = [name(SUP), name(MATURE), name(default), "双路固定分数融合", "RER@300"]
-    _bars(labels, [stats[m][metric] for m in methods], [MUTED, MUTED, WINE, ROSE, INK],
+    _bars(labels, [stats[m][metric] for m in methods], [MUTED, MUTED, TEAL, ORANGE, INK],
           axis_title="三类宏平均")
     st.caption(f"同一批 {e1['n']} 条独立查询。M = (R@10 + R@50) / 2。"
                "双路等权 RRF 高于两个单路基线，差值为本次样本实测。RER@300 属于冻结离线比较。")
@@ -68,14 +69,14 @@ def _visual_value(e3, default):
     c.metric("原图带来的 M 增量", f"{pair['delta']['M'] * 100:+.1f} 个百分点")
     fig = go.Figure()
     labels, metrics = ["R@10", "R@50", "M"], ["r10", "r50", "M"]
-    for label, values, color in (("原参考图", before, WINE), ("同类替换参考图", after, MUTED)):
+    for label, values, color in (("原参考图", before, TEAL), ("同类替换参考图", after, MUTED)):
         scores = [values[metric] for metric in metrics]
         fig.add_bar(x=labels, y=scores, name=label, marker_color=color,
                     text=[f"{value:.1%}" for value in scores], textposition="outside",
                     hovertemplate="%{x} · %{text}<extra>%{fullData.name}</extra>")
     fig.update_layout(barmode="group", height=330, margin=dict(l=8, r=8, t=40, b=14),
                       yaxis=dict(range=[0, 1], tickformat=".0%", gridcolor=GRID, zeroline=False),
-                      legend=dict(orientation="h", y=1.16), font_color=INK,
+                      legend=dict(orientation="h", y=1.16), font=dict(family=CHART_FONT, color=INK),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
     st.plotly_chart(fig, width="stretch", theme=None, config={"displayModeBar": False})
     lower, upper = pair["bootstrap95"]["M"]
@@ -95,7 +96,7 @@ def _efficiency(e4):
         st.markdown("**官方目标覆盖率**")
         _bars(["CLIP4Cir 单路", "CSMCIR 单路", "双路配额并集"],
               [options[f"{SUP}@{budget}"]["coverage"], base, union],
-              [MUTED, INK, WINE])
+              [MUTED, INK, TEAL])
         st.caption(f"{e4['n_quality']} 条独立查询。相同 K 下，并集比 CSMCIR 单路多覆盖 "
                    f"{(union - base) * 100:.2f} 个百分点的官方目标。")
     with b:
@@ -103,7 +104,7 @@ def _efficiency(e4):
         ids = [f"CSMCIR@{budget}", f"Dual@{budget}"]
         _bars(["CSMCIR 单路", "双路请求"],
               [e4["profiles"][key]["end_to_end_ms"]["p95_ms"] for key in ids],
-              [INK, WINE], percentage=False, axis_title="毫秒")
+              [INK, TEAL], percentage=False, axis_title="毫秒")
         st.caption(f"{e4['n_efficiency']} 条预注册开发查询，每次重新编码。"
                    "此处展示冻结实验环境下的耗时。")
 
@@ -112,7 +113,7 @@ def _research(settings, e2, e5):
     st.subheader("E2 · 候选窗口与条件一致性")
     windows = ("RER@100", "RER@300", union_name(100, .5), union_name(300, .5))
     _bars(["RER · K=100", "RER · K=300", "双路 RER · K=100", "双路 RER · K=300"],
-          [e2["windows"][m]["M"] for m in windows], [MUTED, WINE, MUTED, ROSE], axis_title="M")
+          [e2["windows"][m]["M"] for m in windows], [MUTED, TEAL, MUTED, ORANGE], axis_title="M")
     with st.expander("条件查询消融与候选互补性"):
         rq2(settings)
 

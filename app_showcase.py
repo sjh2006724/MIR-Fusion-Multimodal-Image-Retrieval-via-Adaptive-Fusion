@@ -40,7 +40,7 @@ explorer_page = st.Page(partial(exploration, settings), title="Explorer · 检�
                         icon=":material/scatter_plot:", url_path="explorer")
 experiments_page = st.Page(partial(dashboard, settings), title="Experiments · 实验分析",
                            icon=":material/bar_chart:", url_path="experiments")
-overview_page = st.Page(partial(home, settings, studio_page, explorer_page, EXPLORER_TABS[1], experiments_page),
+overview_page = st.Page(partial(home, studio_page, explorer_page, experiments_page),
                         title="Overview · 研究概览", icon=":material/storefront:", default=True)
 
 # Existing bookmarks lead to the corresponding control in the new navigation.

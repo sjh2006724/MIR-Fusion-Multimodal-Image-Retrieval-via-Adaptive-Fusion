@@ -1,5 +1,8 @@
 """Build a frozen Fashion200K mirror pilot from product descriptions and real images."""
 
+
+import os
+from datasets import Dataset
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -19,6 +22,13 @@ from utils.data_loader import decode_image
 
 MIRROR = "Marqo/fashion200k"
 REVISION = "b9d0e6c9c14337620e442c93f40f7906942fe893"
+
+LOCAL_DATA_DIR = os.environ.get(
+    "FASHION200K_LOCAL_DIR",
+    r"C:\Users\SUN\Desktop\class\datam\OpenProject\results\fashion200k-pilot",
+)
+_DATASET = None
+
 ROW_API = "https://datasets-server.huggingface.co/rows"
 SEED = 47891
 GALLERY_SIZE = 144
@@ -47,24 +57,30 @@ def fetch(url, **kwargs):
 
 
 def rows(offset, length):
-    data = fetch(ROW_API,params={"dataset":MIRROR,"config":"default","split":"data",
-                                "offset":offset,"length":length}).json()
+    global _DATASET
+    if _DATASET is None:
+        files = sorted(Path(LOCAL_DATA_DIR).glob("**/*.parquet"))
+        if not files:
+            raise FileNotFoundError(f"No parquet files found under {LOCAL_DATA_DIR}")
+        _DATASET = Dataset.from_parquet([str(f) for f in files])
     records = []
-    for entry in data["rows"]:
-        row = entry["row"]
-        asset = row["image"]["src"]
-        # Signed assets identify the revision of the viewer's served partition.
-        location = urlparse(asset)
-        if location.scheme!="https" or location.hostname!="datasets-server.huggingface.co" or f"/{REVISION}/" not in location.path:
-            raise ValueError("Dataset Viewer asset is not from the pinned Fashion200K revision")
+    end = min(offset + length, len(_DATASET))
+    for idx in range(offset, end):
+        row = _DATASET[idx]
         item = row["item_ID"]
         if not IMAGE_ID.fullmatch(item):
             raise ValueError(f"Unexpected Fashion200K ID {item}")
         tokens = WORDS.findall(row["category3"].casefold())
         if tokens:
-            records.append({"item":item,"product":item.split("_")[0],"row_idx":entry["row_idx"],
-                            "category":CATEGORIES.get(row["category1"]), "subcategory":row["category2"],
-                            "caption":" ".join(tokens),"asset":asset})
+            records.append({
+                "item": item,
+                "product": item.split("_")[0],
+                "row_idx": idx,
+                "category": CATEGORIES.get(row["category1"]),
+                "subcategory": row["category2"],
+                "caption": " ".join(tokens),
+                "asset": row["image"],   # 本地 parquet 中的图片（dict 或 PIL Image）
+            })
     return records
 
 
@@ -133,16 +149,16 @@ def prepare(settings):
             return
         started = perf_counter()
         offsets = sorted({i for group in WINDOWS.values() for i in group})
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futures = {pool.submit(rows,n,100):n for n in offsets}
-            available = {}
-            for future in as_completed(futures):
-                n = futures[future]
-                try:
-                    available[n] = future.result()
-                except requests.RequestException as exc:
-                    print(f"Rows {n}: {type(exc).__name__}",flush=True)
-            print({k:dict(Counter(r["category"] for r in group)) for k,group in sorted(available.items())},flush=True)
+
+
+        available = {}
+        for n in offsets:
+            try:
+                available[n] = rows(n, 100)
+            except Exception as exc:
+                print(f"Rows {n}: {type(exc).__name__}: {exc}", flush=True)
+        print({k: dict(Counter(r["category"] for r in group)) for k, group in sorted(available.items())}, flush=True)
+
         source = [r for offset in sorted(available) for r in available[offset]]
         selected, queries = [], []
         for category in CATEGORIES.values():
@@ -151,17 +167,40 @@ def prepare(settings):
             queries.extend(cases)
         images = root/"images"
         images.mkdir(exist_ok=True)
+
         def get_image(row):
-            # Each selected ID has one fixed view, so ranking excludes the entire reference product.
-            p = images/f"{row['item']}.jpg"
+            p = images / f"{row['item']}.jpg"
             if not p.is_file():
-                blob = fetch(row["asset"]).content
+                img = row["asset"]
+                if isinstance(img, dict):
+                    blob = img.get("bytes")
+                    if blob is None:
+                        path = img.get("path")
+                        if not path:
+                            raise ValueError(f"No image bytes for {row['item']}")
+                        p2 = Path(path)
+                        if not p2.is_absolute():
+                            p2 = Path(LOCAL_DATA_DIR) / p2
+                        blob = p2.read_bytes()
+                elif hasattr(img, "save"):
+                    import io
+                    buf = io.BytesIO()
+                    img.convert("RGB").save(buf, format="JPEG")
+                    blob = buf.getvalue()
+                elif isinstance(img, (bytes, bytearray)):
+                    blob = bytes(img)
+                else:
+                    raise TypeError(f"Unsupported image type for {row['item']}: {type(img)}")
                 decode_image(blob)
                 temp = p.with_suffix(".partial")
                 temp.write_bytes(blob)
                 temp.replace(p)
-            return {k:v for k,v in row.items() if k!="asset"} | {
-                "path":p.relative_to(root).as_posix(),"sha256":file_hash(p),"bytes":p.stat().st_size}
+            return {k: v for k, v in row.items() if k != "asset"} | {
+                "path": p.relative_to(root).as_posix(),
+                "sha256": file_hash(p),
+                "bytes": p.stat().st_size,
+            }
+
         with ThreadPoolExecutor(max_workers=14) as pool:
             gallery = list(pool.map(get_image,selected))
         protocol = {"version":"fashion200k-caption-swap-v1","dataset":MIRROR,"revision":REVISION,"seed":SEED,

@@ -8,6 +8,7 @@ import streamlit as st
 from cuelens.cir.metrics import KS, measures, paired
 from cuelens.cir_bpl.actions import BASE, SIMPLE
 from cuelens.comir.fashion200k_experiment import DEMO_REPORT
+from cuelens.comir.prepare import FASHIONIQ_E1
 from cuelens.comir.runtime import COMIR, IMAGE, QWEN, TEXT
 from web.cir_experiments import demo_data
 from .comir_common import (BRAND_NAME, CATEGORIES, COLORS, READY, analytics, chart,
@@ -17,6 +18,7 @@ LABEL = {BASE:"CSMCIR", QWEN:"Qwen 完整图文", SIMPLE:"同池简单融合",
          COMIR:f"{BRAND_NAME} / BPL", IMAGE:IMAGE, TEXT:TEXT}
 PALETTE = dict(zip((COMIR,SIMPLE,BASE,QWEN,IMAGE,TEXT),COLORS,strict=True))
 METHOD_ORDER = (IMAGE, TEXT, BASE, QWEN, COMIR, SIMPLE)
+MARKERS = {IMAGE: "square", TEXT: "diamond", SIMPLE: "circle-open"}
 PAGES = ("E1 召回质量", "E2 双空间互补", "E3 输入干预", "E4 查询类型")
 
 
@@ -30,17 +32,27 @@ def _recall_fig(metrics, key):
                         name=LABEL[method], mode="lines+markers",
                         line=dict(color=PALETTE[method], width=4 if method==COMIR else 2,
                                   dash="dash" if method==SIMPLE else "solid"),
-                        marker=dict(symbol="circle-open" if method==SIMPLE else "circle"))
-    fig.update_layout(height=350,
+                        marker=dict(symbol=MARKERS.get(method, "circle")),
+                        hovertemplate="R@%{x} · %{y:.1%}")
+    fig.update_layout(height=500,
                       xaxis=dict(type="category", title="截断位置 K"),
                       yaxis=dict(tickformat=".0%", title="Macro Recall", range=[0,1.03]),
-                      legend=dict(orientation="h", y=-.25))
+                      legend=dict(orientation="h", y=-.16))
     chart(fig,key=key)
 
 
 def quality(rows, pilot):
     st.subheader("E1 · 召回随排序深度的变化")
     fashioniq = measures(rows)
+    if FASHIONIQ_E1.is_file():
+        baseline_rows = {row["id"]: row for row in read(FASHIONIQ_E1)["rows"]}
+        paired_rows = [baseline_rows.get(row["id"]) for row in rows]
+        identity = ("id", "category", "reference_id", "captions", "target")
+        if all(baseline is not None and all(row[key] == baseline[key] for key in identity)
+               for row, baseline in zip(rows, paired_rows, strict=True)):
+            baselines = [{**row, "methods": {method: row["methods"][method] for method in (IMAGE, TEXT)}}
+                         for row in paired_rows]
+            fashioniq.update(measures(baselines))
     fashion200k = pilot["caption_recall"] if pilot else {}
     possible = [m for m in METHOD_ORDER if m in fashioniq or m in fashion200k]
     methods = st.multiselect("显示方法",possible,default=possible,format_func=LABEL.get)
@@ -64,12 +76,18 @@ def quality(rows, pilot):
     st.markdown("**FashionIQ 分类别召回**")
     cut = st.radio("FashionIQ 类别图的截断位置",KS,index=2,horizontal=True)
     cats = go.Figure()
-    for m,v in metrics.items():
+    bar_methods = list(metrics)
+    if COMIR in metrics and SIMPLE in metrics:
+        fusion = bar_methods.index(COMIR)
+        simple = bar_methods.index(SIMPLE)
+        bar_methods[fusion], bar_methods[simple] = bar_methods[simple], bar_methods[fusion]
+    for m in bar_methods:
+        v = metrics[m]
         cats.add_bar(x=[CATEGORIES[c] for c in v["by_category"]],
                      y=[line[f"r{cut}"] for line in v["by_category"].values()],name=LABEL[m],
                      marker_color=PALETTE[m],customdata=[line["n"] for line in v["by_category"].values()],
                      hovertemplate="%{x} · %{y:.1%} · n=%{customdata}<extra></extra>")
-    cats.update_layout(barmode="group",yaxis=dict(tickformat=".0%",title=f"R@{cut}"))
+    cats.update_layout(height=700,barmode="group",yaxis=dict(tickformat=".0%",title=f"R@{cut}"))
     chart(cats,key="recall-fashioniq-categories")
 
 

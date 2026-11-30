@@ -8,7 +8,7 @@ import numpy as np
 
 from config import ROOT
 from cuelens.cir.csm import CSM
-from cuelens.cir.dataset import Data, object_hash
+from cuelens.cir.dataset import CATEGORIES, Data, object_hash
 from cuelens.cir.responses import stable_order
 from cuelens.cir_bpl.actions import BASE, SIMPLE, Context
 from cuelens.cir_bpl.data import check_release, gallery_contract
@@ -87,24 +87,42 @@ class Live:
         self.lock = Lock()
         self.policy = frozen_policy()
 
-    def qwen(self, image, text, category, mode):
+    def infer_category(self, image, text):
+        """Route inputs without a known case to the nearest FashionIQ gallery."""
+        with self.lock:
+            payload = {"image": image} if image is not None else {"text": text, "instruction": CIR_INSTRUCTION}
+            vector = self._qwen_encoder().encode([payload])[0]
+            return max(CATEGORIES, key=lambda category: float((self._qwen_gallery(category) @ vector).max()))
+
+    def _qwen_encoder(self):
         if self.encoder is None:
-            self.encoder = QwenEmbedding(self.settings)
-            if self.encoder.identity != self.gallery_receipt["config"]["model"]:
+            encoder = QwenEmbedding(self.settings)
+            if encoder.identity != self.gallery_receipt["config"]["model"]:
                 raise ValueError("Qwen 模型与图库运行指纹不同，请使用对应缓存。")
-        ids = np.asarray(self.data.ids(category,"full"))
+            self.encoder = encoder
+        return self.encoder
+
+    def _qwen_gallery(self, category, ids=None):
         if category not in self.qgal:
+            if ids is None:
+                ids = self.data.ids(category, "full")
             self.qgal[category] = self.vectors[[self.index[i] for i in ids]]
+        return self.qgal[category]
+
+    def qwen(self, image, text, category, mode):
+        ids = np.asarray(self.data.ids(category, "full"))
+        gallery_vectors = self._qwen_gallery(category, ids)
         payload = {}
         if mode != TEXT:
             payload["image"] = image
         if mode != IMAGE:
-            payload.update(text=text,instruction=CIR_INSTRUCTION)
+            payload.update(text=text, instruction=CIR_INSTRUCTION)
+        encoder = self._qwen_encoder()
         start = perf_counter()
-        vec = self.encoder.encode([payload])[0]
+        vec = encoder.encode([payload])[0]
         encoded = perf_counter()
-        scores = self.qgal[category] @ vec
-        return ids,scores,vec,{"qwen_encode_ms":(encoded-start)*1000,"qwen_match_ms":(perf_counter()-encoded)*1000}
+        scores = gallery_vectors @ vec
+        return ids, scores, vec, {"qwen_encode_ms": (encoded-start)*1000, "qwen_match_ms": (perf_counter()-encoded)*1000}
 
     def csm(self, image, query):
         ids, values, _ = self.maxsim.gallery(query.category)

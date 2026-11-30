@@ -36,3 +36,16 @@ def show_reference(data, reference, label):
             st.image(reference.image(data), width="stretch", caption=label)
         except (ValueError, OSError):
             st.warning("无法读取上传图片。")
+
+
+def result_tiles(data, ids, *, key, on_pick=None):
+    """Render a three-column result grid with optional whole-card buttons."""
+    for start in range(0, len(ids), 3):
+        for rank, (column, image_id) in enumerate(zip(st.columns(3, wrap=False), ids[start:start + 3]), start + 1):
+            with column, st.container(key=f"studio-tile-{key}-{rank}"):
+                st.html(photo(data, image_id, f"第 {rank} 名"))
+                if on_pick is not None:
+                    st.button(
+                        f"使用第 {rank} 名图片继续检索", key=f"{key}-pick-{rank}",
+                        on_click=on_pick, args=(image_id,), width="stretch",
+                    )

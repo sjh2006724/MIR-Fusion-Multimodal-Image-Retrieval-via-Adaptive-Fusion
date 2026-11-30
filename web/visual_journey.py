@@ -1,5 +1,7 @@
 """MIR-Fusion refinement from a selected Studio result."""
 
+from functools import partial
+
 import streamlit as st
 
 from cuelens.comir.experimental_inputs import Reference
@@ -7,7 +9,7 @@ from cuelens.comir.visual_journey import search_round
 from web.cir_experiments import photo
 
 from .comir_common import CATEGORIES, REFINEMENT, engine, remember_live_query
-from .comir_experimental import SEARCH_ERRORS, show_reference
+from .comir_experimental import SEARCH_ERRORS, result_tiles, show_reference
 
 STATE_KEY = "comir-visual-journey"
 EDIT_KEY = "journey-edit"
@@ -24,8 +26,9 @@ def request_reference(image_id, query):
     state = st.session_state.get(STATE_KEY)
     if state and "root" in state:
         state["pending"] = (image_id, query)
-    else:
-        _start(image_id, query)
+        return "已选中参考图，请在多轮迭代区确认是否开启新路径。"
+    _start(image_id, query)
+    return "已选为多轮迭代的起始参考图。"
 
 
 def _show_round(state, node_id):
@@ -40,7 +43,7 @@ def _draft_inputs(data, settings, state):
     category = state["query"].category
     reference = Reference(image_id)
     picture, control = st.columns([1, 3], gap="large")
-    with picture:
+    with picture, st.container(key="studio-round-draft"):
         show_reference(data, reference, f"当前参考图 · {image_id}")
     with control:
         st.subheader(f"第 {parent.depth + 1 if parent else 1} 轮")
@@ -65,25 +68,27 @@ def _draft_inputs(data, settings, state):
     st.rerun()
 
 
+def _pick_result(image_id, *, state, node_id):
+    state.setdefault("picked", {})[node_id] = image_id
+    state.update(active=None, draft=(node_id, image_id))
+    st.session_state.pop(EDIT_KEY, None)
+    st.toast("已选为下一轮参考图。")
+
+
 def _results(data, state, result, top_k):
-    picture, summary = st.columns([1, 3], gap="large")
-    with picture:
-        show_reference(data, result.reference, f"本轮参考图 · {result.reference.image_id}")
-    with summary:
-        st.subheader(f"第 {result.depth} 轮 · {CATEGORIES[result.category]}")
-        st.write(result.edit)
-        st.caption(f"本次检索 {result.elapsed_ms:,.0f} ms")
-    st.subheader(f"MIR-Fusion · 当前轮 Top-{top_k}")
-    top = result.ranked_ids[:top_k]
-    for start in range(0, len(top), 3):
-        for rank, (column, image_id) in enumerate(zip(st.columns(3), top[start:start + 3]), start + 1):
-            with column:
-                st.html(photo(data, image_id, f"第 {rank} 名"))
-                if st.button("选择并继续", key=f"journey-pick-{result.node_id}-{rank}", width="stretch"):
-                    state.setdefault("picked", {})[result.node_id] = image_id
-                    state.update(active=None, draft=(result.node_id, image_id))
-                    st.session_state.pop(EDIT_KEY, None)
-                    st.rerun()
+    with st.container(key="studio-round-summary"):
+        picture, summary = st.columns([1, 3], gap="medium", vertical_alignment="center")
+        with picture:
+            show_reference(data, result.reference, "本轮参考图")
+        with summary:
+            st.subheader(f"第 {result.depth} 轮")
+            st.write(result.edit)
+            st.caption(f"本次检索 {result.elapsed_ms:,.0f} ms")
+    st.subheader(f"本轮结果 · Top {top_k}")
+    result_tiles(
+        data, result.ranked_ids[:top_k], key=f"journey-{result.node_id}",
+        on_pick=partial(_pick_result, state=state, node_id=result.node_id),
+    )
 
 
 def _history(data, state):
@@ -98,22 +103,27 @@ def _history(data, state):
         cursor = node.parent
     path.reverse()
 
-    st.markdown("**迭代历史**")
-    trail = [(None, state["root"], "起始参考图", state["query"].edit)]
-    for i, node in enumerate(path):
-        picked = path[i + 1].reference.image_id if i + 1 < len(path) else state.get("picked", {}).get(node.node_id)
-        trail.append((node.node_id, picked or node.reference.image_id, f"第 {node.depth} 轮", node.edit))
-    for start in range(0, len(trail), 4):
-        for column, (node_id, image_id, title, edit) in zip(st.columns(4), trail[start:start + 4]):
-            with column, st.container(border=True):
+    st.subheader("迭代历史")
+    trail = [(None, state["root"], "起始参考图", "", state["query"].edit)]
+    for index, node in enumerate(path):
+        picked = (path[index + 1].reference.image_id if index + 1 < len(path)
+                  else state.get("picked", {}).get(node.node_id))
+        image_id = picked or next(iter(node.ranked_ids), node.reference.image_id)
+        trail.append((node.node_id, image_id, f"第 {node.depth} 轮", "已选结果" if picked else "首位结果", node.edit))
+    with st.container(key="studio-trail"):
+        for start in range(0, len(trail), 4):
+            for column, (node_id, image_id, title, label, edit) in zip(st.columns(4, wrap=False), trail[start:start + 4]):
                 current = active == node_id if node_id is not None else active is None and draft_parent is None
-                st.html(photo(data, image_id, f"{title}{' · 当前' if current else ''}"))
-                if edit:
-                    st.caption(edit)
-                if st.button("恢复本轮" if node_id is not None else "回到起始图",
-                             key=f"journey-restore-{node_id}", disabled=current, width="stretch"):
-                    _show_round(state, node_id)
-                    st.rerun()
+                status = "current" if current else "origin" if node_id is None else "past"
+                with column, st.container(key=f"studio-step-{status}-{node_id}"):
+                    st.html(f'<p class="studio-step-label">{title}{" · 当前" if current else ""}</p>')
+                    st.html(photo(data, image_id, label or title))
+                    if edit:
+                        st.caption(edit)
+                    if st.button("回到起始图" if node_id is None else "恢复本轮",
+                                 key=f"journey-restore-{node_id}", disabled=current, width="stretch"):
+                        _show_round(state, node_id)
+                        st.rerun()
     path_ids = {node.node_id for node in path}
     other = {node_id: node for node_id, node in rounds.items() if node_id not in path_ids}
     if other:
@@ -128,10 +138,8 @@ def _history(data, state):
 def visual_journey(settings, data):
     with st.container(key="studio-refinement"):
         st.subheader("多轮迭代检索 / Iterative Refinement")
-        st.caption("从检索结果中选择最满意的图片，并通过新的修改指令逐步细化视觉需求。")
         state = st.session_state.get(STATE_KEY)
         if not state or "root" not in state:
-            st.info("从上方 MIR-Fusion 结果选择「以此图继续检索」，即可开始。")
             return
 
         if pending := state.get("pending"):
@@ -144,20 +152,20 @@ def visual_journey(settings, data):
                 state.pop("pending")
                 st.rerun()
 
-        st.caption("每轮只使用当前参考图和本轮指令。需要保留的细节可在新指令里说明。")
         round_id = state["active"]
         previous_id = state["rounds"][round_id].parent if round_id is not None else state["draft"][0]
-        back, reset, amount = st.columns([1, 1, 2], vertical_alignment="center")
+        back, reset = st.columns(2, vertical_alignment="center")
         if back.button("返回上一轮", disabled=round_id is None and previous_id is None, key="journey-back"):
             _show_round(state, previous_id)
             st.rerun()
         if reset.button("重新开始", key="journey-reset"):
             _start(state["root"], state["query"])
             st.rerun()
-        top_k = amount.slider("迭代结果数量", 3, 12, 6, 3, key="journey-top-k", persist_state="session")
 
         _history(data, state)
         if round_id is None:
             _draft_inputs(data, settings, state)
         else:
+            with st.popover("结果设置"):
+                top_k = st.slider("迭代结果数量", 3, 12, 6, 3, key="journey-top-k", persist_state="session")
             _results(data, state, state["rounds"][round_id], top_k)

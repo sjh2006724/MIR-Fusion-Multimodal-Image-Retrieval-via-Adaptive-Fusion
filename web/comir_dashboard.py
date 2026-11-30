@@ -86,8 +86,9 @@ def quality(rows, pilot):
         cats.add_bar(x=[CATEGORIES[c] for c in v["by_category"]],
                      y=[line[f"r{cut}"] for line in v["by_category"].values()],name=LABEL[m],
                      marker_color=PALETTE[m],customdata=[line["n"] for line in v["by_category"].values()],
+                     texttemplate="%{y:.1%}",textposition="outside",cliponaxis=False,
                      hovertemplate="%{x} · %{y:.1%} · n=%{customdata}<extra></extra>")
-    cats.update_layout(height=700,barmode="group",yaxis=dict(tickformat=".0%",title=f"R@{cut}"))
+    cats.update_layout(height=450,barmode="group",yaxis=dict(tickformat=".0%",title=f"R@{cut}"))
     chart(cats,key="recall-fashioniq-categories")
 
 

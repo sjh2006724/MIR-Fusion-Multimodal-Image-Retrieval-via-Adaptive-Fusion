@@ -16,9 +16,11 @@ from cuelens.cir.responses import stable_order
 from cuelens.cir_bpl.actions import BASE, SIMPLE, hit_score
 from cuelens.cir_bpl.data import Scores, output as bpl_output
 from cuelens.cir_dual.base import MaxSim
-from cuelens.cir_dual.cache import _save, gallery
+from cuelens.cir_dual.cache import _save, gallery, query_cache
 from cuelens.cir_dual.efficiency import original_gallery, percentiles
 from cuelens.cir_dual.materialize import read_query
+from cuelens.cir_dual.models import CIR_INSTRUCTION, QwenEmbedding
+from cuelens.cir_dual.query import VERSION, specs
 from cuelens.cir_ser.parse import parse
 from cuelens.cir_ser.ranking import simple
 from evaluation.runs import atomic_json, now
@@ -268,9 +270,71 @@ def controlled_edits(settings):
     atomic_json(source,report)
 
 
+def extend_modalities(settings, report):
+    historical = report["cohorts"]["historical"]
+    rows = {r["id"]:r for r in report["cohorts"]["modalities"]}
+    interventions = report["interventions"]
+    scores = Scores(settings)
+    if report["protocol"]["qwen_gallery"] != scores.receipt["vectors_sha256"]:
+        raise ValueError("E3 report and local Qwen gallery differ")
+    if {r["id"] for r in historical} != {q.id for q in scores.queries["test"]}:
+        raise ValueError("E3 report and frozen historical cohort differ")
+    missing = [r for r in historical if r["id"] not in rows or r["id"] not in interventions]
+    if not missing:
+        return
+
+    encoder = QwenEmbedding(settings)
+    if encoder.identity != scores.frozen_qwen:
+        raise ValueError("E3 query encoder and frozen Qwen gallery configuration differ")
+
+    used = {r[key] for r in historical for key in ("reference_id", "target")}
+    used.update(event["alternate_reference"] for event in interventions.values())
+    used_hashes = {scores.data.files[iid]["sha256"] for iid in used}
+    rng = np.random.default_rng(120629)
+    ids = {c:np.asarray(scores.data.ids(c,"full")) for c in CATEGORIES}
+    matrices = {c:scores.matrix[[scores.index[iid] for iid in group]] for c,group in ids.items()}
+    alternatives = {c:iter(rng.permutation(group).tolist()) for c,group in ids.items()}
+    for index, row in enumerate(missing, 1):
+        q = Query(row["id"],row["category"],row["reference_id"],tuple(row["captions"]))
+        group, matrix = ids[q.category], matrices[q.category]
+        alt = next(iid for iid in alternatives[q.category]
+                   if scores.data.files[iid]["sha256"] not in used_hashes)
+        used_hashes.add(scores.data.files[alt]["sha256"])
+
+        views, _, counter = specs(q, diagnostics=True)
+        controls = [view for view in views if view[0] in ("image", "text")]
+        vectors, _ = query_cache(settings,encoder,scores.data,q.reference_id,controls,
+                                 role="comir-e3",version=VERSION)
+        orders = {method:stable_order(matrix @ vectors[key],group,(q.reference_id,))
+                  for method,key in ((IMAGE,"image"),(TEXT,"text"))}
+        rows[q.id] = {**row, "methods":{**row["methods"], **record(q,row["target"],group,orders)["methods"]}}
+
+        original, _, _ = read_query(settings,scores.receipt,scores.data,q,"test")
+        alternate, _ = query_cache(settings,encoder,scores.data,alt,[("full",True,q.edit,CIR_INSTRUCTION)],
+                                   role="comir-e3",version=VERSION)
+        arms = {"original":original["full"], "alternate":alternate["full"]}
+        if counter:
+            arms["reverse"] = original["counter"]
+        excluded = (q.reference_id,alt)
+        tops = {key:group[stable_order(matrix @ vector,group,excluded)[:10]].tolist()
+                for key,vector in arms.items()}
+        interventions[q.id] = {"original_text":q.edit, "reverse_text":counter["text"] if counter else None,
+                               "reference":q.reference_id, "alternate_reference":alt, "top":tops,
+                               "overlap":{key:len(set(tops["original"]) & set(top))
+                                          for key,top in tops.items() if key!="original"}}
+        if index % 30 == 0 or index == len(missing):
+            print(f"E3 historical interventions: {index}/{len(missing)} added", flush=True)
+
+    cohort = [rows[r["id"]] for r in historical]
+    report["cohorts"]["modalities"] = cohort
+    report["summaries"]["modalities"] = {"methods":measures(cohort),
+                                         "paired":[paired(cohort,COMIR,m) for m in (BASE,SIMPLE)]}
+    report["protocol"]["modalities"] = f"{len(cohort)} 条历史复盘。六路共同使用完整同类图库并排除原参考图。"
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task",choices=("analytics","projection","benchmark","controlled-edits","publish"))
+    parser.add_argument("task",choices=("analytics","projection","benchmark","controlled-edits","extend-modalities","publish"))
     parser.add_argument("--limit",type=int,choices=(3,12),default=12)
     args = parser.parse_args()
     settings = Settings.from_env()
@@ -285,6 +349,11 @@ def main():
             benchmark(settings,args.limit)
         elif args.task=="controlled-edits":
             controlled_edits(settings)
+        elif args.task=="extend-modalities":
+            source = path/"analytics.json"
+            report = read_json(source if source.is_file() else PORTABLE)
+            extend_modalities(settings,report)
+            atomic_json(source,report)
         else:
             analytics = read_json(path/"analytics.json")
             if (path/"latency.json").is_file():

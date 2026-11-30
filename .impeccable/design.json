@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T11:44:00.613Z",
+  "title": "Design System: VectoSearch · MIR-Fusion Studio",
+  "extensions": {
+    "colorMeta": {
+      "action-orange": {
+        "role": "primary",
+        "displayName": "检索橙",
+        "tonalRamp": [
+          "oklch(15% 0.060 66.2)",
+          "oklch(26% 0.104 66.2)",
+          "oklch(38% 0.138 66.2)",
+          "oklch(49% 0.168 66.2)",
+          "oklch(61% 0.165 66.2)",
+          "oklch(72% 0.131 66.2)",
+          "oklch(84% 0.101 66.2)",
+          "oklch(95% 0.057 66.2)"
+        ]
+      },
+      "action-hover": {
+        "role": "primary",
+        "displayName": "悬浮橙",
+        "tonalRamp": [
+          "oklch(15% 0.061 61.8)",
+          "oklch(26% 0.104 61.8)",
+          "oklch(38% 0.138 61.8)",
+          "oklch(49% 0.168 61.8)",
+          "oklch(61% 0.165 61.8)",
+          "oklch(72% 0.131 61.8)",
+          "oklch(84% 0.101 61.8)",
+          "oklch(95% 0.057 61.8)"
+        ]
+      },
+      "peach-edit": {
+        "role": "primary",
+        "displayName": "浅桃色",
+        "tonalRamp": [
+          "oklch(15% 0.012 78.7)",
+          "oklch(26% 0.021 78.7)",
+          "oklch(38% 0.028 78.7)",
+          "oklch(49% 0.034 78.7)",
+          "oklch(61% 0.034 78.7)",
+          "oklch(72% 0.027 78.7)",
+          "oklch(84% 0.021 78.7)",
+          "oklch(95% 0.012 78.7)"
+        ]
+      },
+      "edit-ink": {
+        "role": "primary",
+        "displayName": "指令深棕",
+        "tonalRamp": [
+          "oklch(15% 0.027 69.2)",
+          "oklch(26% 0.046 69.2)",
+          "oklch(38% 0.061 69.2)",
+          "oklch(49% 0.074 69.2)",
+          "oklch(61% 0.073 69.2)",
+          "oklch(72% 0.058 69.2)",
+          "oklch(84% 0.045 69.2)",
+          "oklch(95% 0.025 69.2)"
+        ]
+      },
+      "teal": {
+        "role": "secondary",
+        "displayName": "青绿",
+        "tonalRamp": [
+          "oklch(15% 0.035 184.7)",
+          "oklch(26% 0.059 184.7)",
+          "oklch(38% 0.079 184.7)",
+          "oklch(49% 0.096 184.7)",
+          "oklch(61% 0.094 184.7)",
+          "oklch(72% 0.075 184.7)",
+          "oklch(84% 0.058 184.7)",
+          "oklch(95% 0.033 184.7)"
+        ]
+      },
+      "teal-ink": {
+        "role": "secondary",
+        "displayName": "深青绿",
+        "tonalRamp": [
+          "oklch(15% 0.026 183.1)",
+          "oklch(26% 0.045 183.1)",
+          "oklch(38% 0.060 183.1)",
+          "oklch(49% 0.073 183.1)",
+          "oklch(61% 0.072 183.1)",
+          "oklch(72% 0.057 183.1)",
+          "oklch(84% 0.044 183.1)",
+          "oklch(95% 0.025 183.1)"
+        ]
+      },
+      "mint-wash": {
+        "role": "secondary",
+        "displayName": "薄荷白",
+        "tonalRamp": [
+          "oklch(15% 0.008 175.0)",
+          "oklch(26% 0.013 175.0)",
+          "oklch(38% 0.018 175.0)",
+          "oklch(49% 0.022 175.0)",
+          "oklch(61% 0.021 175.0)",
+          "oklch(72% 0.017 175.0)",
+          "oklch(84% 0.013 175.0)",
+          "oklch(95% 0.007 175.0)"
+        ]
+      },
+      "cyan-wash": {
+        "role": "secondary",
+        "displayName": "浅青白",
+        "tonalRamp": [
+          "oklch(15% 0.006 196.9)",
+          "oklch(26% 0.010 196.9)",
+          "oklch(38% 0.013 196.9)",
+          "oklch(49% 0.016 196.9)",
+          "oklch(61% 0.016 196.9)",
+          "oklch(72% 0.012 196.9)",
+          "oklch(84% 0.009 196.9)",
+          "oklch(95% 0.005 196.9)"
+        ]
+      },
+      "chart-neutral": {
+        "role": "neutral",
+        "displayName": "灰青色",
+        "tonalRamp": [
+          "oklch(15% 0.011 183.0)",
+          "oklch(26% 0.019 183.0)",
+          "oklch(38% 0.025 183.0)",
+          "oklch(49% 0.031 183.0)",
+          "oklch(61% 0.030 183.0)",
+          "oklch(72% 0.024 183.0)",
+          "oklch(84% 0.018 183.0)",
+          "oklch(95% 0.010 183.0)"
+        ]
+      },
+      "chart-grid": {
+        "role": "neutral",
+        "displayName": "浅灰网线",
+        "tonalRamp": [
+          "oklch(15% 0.003 132.4)",
+          "oklch(26% 0.005 132.4)",
+          "oklch(38% 0.006 132.4)",
+          "oklch(49% 0.007 132.4)",
+          "oklch(61% 0.007 132.4)",
+          "oklch(72% 0.006 132.4)",
+          "oklch(84% 0.004 132.4)",
+          "oklch(95% 0.003 132.4)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "暖纸白",
+        "tonalRamp": [
+          "oklch(15% 0.002 95.1)",
+          "oklch(26% 0.003 95.1)",
+          "oklch(38% 0.004 95.1)",
+          "oklch(49% 0.005 95.1)",
+          "oklch(61% 0.005 95.1)",
+          "oklch(72% 0.004 95.1)",
+          "oklch(84% 0.003 95.1)",
+          "oklch(95% 0.002 95.1)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "白色",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(26% 0.000 0.0)",
+          "oklch(38% 0.000 0.0)",
+          "oklch(49% 0.000 0.0)",
+          "oklch(61% 0.000 0.0)",
+          "oklch(72% 0.000 0.0)",
+          "oklch(84% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "深墨色",
+        "tonalRamp": [
+          "oklch(15% 0.004 156.4)",
+          "oklch(26% 0.007 156.4)",
+          "oklch(38% 0.009 156.4)",
+          "oklch(49% 0.011 156.4)",
+          "oklch(61% 0.011 156.4)",
+          "oklch(72% 0.009 156.4)",
+          "oklch(84% 0.007 156.4)",
+          "oklch(95% 0.004 156.4)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "灰绿色文字",
+        "tonalRamp": [
+          "oklch(15% 0.007 164.0)",
+          "oklch(26% 0.013 164.0)",
+          "oklch(38% 0.017 164.0)",
+          "oklch(49% 0.021 164.0)",
+          "oklch(61% 0.020 164.0)",
+          "oklch(72% 0.016 164.0)",
+          "oklch(84% 0.012 164.0)",
+          "oklch(95% 0.007 164.0)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "细线灰",
+        "tonalRamp": [
+          "oklch(15% 0.004 131.4)",
+          "oklch(26% 0.006 131.4)",
+          "oklch(38% 0.008 131.4)",
+          "oklch(49% 0.010 131.4)",
+          "oklch(61% 0.010 131.4)",
+          "oklch(72% 0.008 131.4)",
+          "oklch(84% 0.006 131.4)",
+          "oklch(95% 0.004 131.4)"
+        ]
+      },
+      "disabled-surface": {
+        "role": "neutral",
+        "displayName": "禁用暖灰",
+        "tonalRamp": [
+          "oklch(15% 0.004 81.8)",
+          "oklch(26% 0.006 81.8)",
+          "oklch(38% 0.008 81.8)",
+          "oklch(49% 0.010 81.8)",
+          "oklch(61% 0.010 81.8)",
+          "oklch(72% 0.008 81.8)",
+          "oklch(84% 0.006 81.8)",
+          "oklch(95% 0.004 81.8)"
+        ]
+      },
+      "disabled-ink": {
+        "role": "neutral",
+        "displayName": "禁用灰字",
+        "tonalRamp": [
+          "oklch(15% 0.005 141.2)",
+          "oklch(26% 0.008 141.2)",
+          "oklch(38% 0.011 141.2)",
+          "oklch(49% 0.013 141.2)",
+          "oklch(61% 0.013 141.2)",
+          "oklch(72% 0.010 141.2)",
+          "oklch(84% 0.008 141.2)",
+          "oklch(95% 0.004 141.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "home-display": {
+        "displayName": "首页标题",
+        "purpose": "首页主标题。"
+      },
+      "page-display": {
+        "displayName": "功能页标题",
+        "purpose": "检索、回放、分析和架构的一级标题。"
+      },
+      "section-heading": {
+        "displayName": "区块标题",
+        "purpose": "页面中的主要内容区块。"
+      },
+      "panel-heading": {
+        "displayName": "面板标题",
+        "purpose": "案例和释义标题。"
+      },
+      "body": {
+        "displayName": "正文与控件",
+        "purpose": "中文说明、输入字段、按钮和链接。"
+      },
+      "intro": {
+        "displayName": "页面介绍",
+        "purpose": "标题下方的任务与数据范围说明。"
+      },
+      "edit-display": {
+        "displayName": "首页修改指令",
+        "purpose": "首页证据区的原始英文指令。"
+      },
+      "edit-inline": {
+        "displayName": "回放修改指令",
+        "purpose": "回放摘要中保持固定的原始英文指令。"
+      },
+      "caption": {
+        "displayName": "图注",
+        "purpose": "图像角色及名次。"
+      },
+      "nav": {
+        "displayName": "导航项",
+        "purpose": "顶部页面链接。"
+      },
+      "replay-rank": {
+        "displayName": "回放名次",
+        "purpose": "同一官方目标在不同条件下的名次。"
+      },
+      "analysis-value": {
+        "displayName": "分析指标",
+        "purpose": "图表释义中的数值及变化。"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "主按钮",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "开始检索或打开预填案例。",
+      "html": "<button class=\"ds-primary\" type=\"button\">开始检索</button>",
+      "css": ".ds-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .5rem 1rem; border-radius: .5rem; font: inherit; font-family: var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); color: var(--sc-ink, #232925); cursor: pointer; background: var(--sc-orange, #ff9f1c); border: 1px solid var(--sc-orange, #ff9f1c); font-weight: 680; }\n.ds-primary:enabled:hover { background: var(--sc-orange-hover, #f18b00); border-color: var(--sc-orange-hover, #f18b00); }\n.ds-primary:disabled { background: #eeeae3; color: #646a63; border-color: var(--sc-line, #dbdfd8); cursor: default; }\n.ds-primary:focus-visible { outline: 2px solid var(--sc-accent-ink, #075b52); outline-offset: 3px; }"
+    },
+    {
+      "name": "次按钮",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "用于载入案例及辅助操作。",
+      "html": "<button class=\"ds-secondary\" type=\"button\">用这张图检索</button>",
+      "css": ".ds-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .5rem 1rem; border-radius: .5rem; font: inherit; font-family: var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); color: var(--sc-ink, #232925); cursor: pointer; background: var(--sc-card, #ffffff); border: 1px solid var(--sc-line, #dbdfd8); }\n.ds-secondary:enabled:hover { background: var(--sc-accent-wash, #e1f4ee); border-color: var(--sc-teal, #13887d); color: var(--sc-accent-ink, #075b52); }\n.ds-secondary:focus-visible { outline: 2px solid var(--sc-accent-ink, #075b52); outline-offset: 3px; }"
+    },
+    {
+      "name": "横向导航",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "以检索橙下划线和加粗字重标记当前页。",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Showcase\"><a href=\"#home\" aria-current=\"page\">Home</a><a href=\"#search\">Image-Text Search</a></nav>",
+      "css": ".ds-nav { display: flex; gap: .5rem; padding-bottom: .65rem; border-bottom: 1px solid var(--sc-line, #dbdfd8); }\n.ds-nav a { padding: .62rem .5rem; border-bottom: 2px solid transparent; color: var(--sc-ink, #232925); font: .875rem var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); text-align: center; white-space: nowrap; text-decoration: none; }\n.ds-nav a[aria-current=\"page\"] { border-bottom-color: var(--sc-orange, #ff9f1c); font-weight: 700; }\n.ds-nav a:hover { background: var(--sc-peach, #fff0d9); }\n.ds-nav a:focus-visible { outline: 2px solid var(--sc-accent-ink, #075b52); outline-offset: 3px; }"
+    },
+    {
+      "name": "检索模式选项",
+      "kind": "chip",
+      "refersTo": "search-mode",
+      "description": "横向单选项在选中时显示薄荷填充和青绿边框。",
+      "html": "<div class=\"ds-modes\" role=\"radiogroup\" aria-label=\"搜索模式\"><label><input type=\"radio\" name=\"ds-search-mode\" checked> 属性修改 · CIR</label><label><input type=\"radio\" name=\"ds-search-mode\"> 跨类别样式</label></div>",
+      "css": ".ds-modes { display: flex; gap: 1rem; color: var(--sc-ink, #232925); font: .875rem var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); }\n.ds-modes label { display: inline-flex; align-items: center; gap: .4rem; padding: .42rem .7rem; background: var(--sc-card, #ffffff); border: 1px solid var(--sc-line, #dbdfd8); border-radius: .5rem; cursor: pointer; }\n.ds-modes label:has(:checked) { background: var(--sc-accent-wash, #e1f4ee); border-color: var(--sc-teal, #13887d); }\n.ds-modes input { margin: 0; accent-color: var(--sc-teal, #13887d); }\n.ds-modes input:focus-visible { outline: 2px solid var(--sc-accent-ink, #075b52); outline-offset: 3px; }"
+    },
+    {
+      "name": "实验视角选择",
+      "kind": "chip",
+      "refersTo": "experiment-segment",
+      "description": "分段控件切换实验视角，选中和悬浮使用薄荷背景。",
+      "html": "<div class=\"ds-segments\" role=\"radiogroup\" aria-label=\"实验视角\"><label><input type=\"radio\" name=\"ds-experiment\" checked>召回质量</label><label><input type=\"radio\" name=\"ds-experiment\">图片的价值</label><label><input type=\"radio\" name=\"ds-experiment\">预算与延迟</label></div>",
+      "css": ".ds-segments { display: inline-flex; color: var(--sc-ink, #232925); font: .875rem var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); }\n.ds-segments label { position: relative; display: grid; place-items: center; min-height: 38px; padding-inline: .9rem; background: var(--sc-card, #ffffff); border: 1px solid var(--sc-line, #dbdfd8); cursor: pointer; }\n.ds-segments label:first-child { border-radius: .5rem 0 0 .5rem; }\n.ds-segments label:last-child { border-radius: 0 .5rem .5rem 0; }\n.ds-segments label + label { margin-left: -1px; }\n.ds-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }\n.ds-segments label:hover, .ds-segments label:has(:checked) { z-index: 1; background: var(--sc-accent-wash, #e1f4ee); color: var(--sc-accent-ink, #075b52); border-color: var(--sc-teal, #13887d); }\n.ds-segments label:has(:focus-visible) { z-index: 2; outline: 2px solid var(--sc-accent-ink, #075b52); outline-offset: 3px; }"
+    },
+    {
+      "name": "英文修改指令字段",
+      "kind": "input",
+      "refersTo": "edit-field",
+      "description": "多行原生字段保留可见标签和英文示例。",
+      "html": "<div class=\"ds-edit\"><label for=\"ds-edit-value\">英文修改指令</label><textarea id=\"ds-edit-value\" lang=\"en\" maxlength=\"450\" placeholder=\"Make the color darker and the sleeves longer.\"></textarea></div>",
+      "css": ".ds-edit { display: grid; gap: .35rem; color: var(--sc-ink, #232925); font: .875rem var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); }\n.ds-edit textarea { min-height: 92px; padding: .65rem .75rem; resize: vertical; background: var(--sc-card, #ffffff); color: var(--sc-ink, #232925); border: 1px solid #cccccb; border-radius: .5rem; font: inherit; caret-color: var(--sc-accent-ink, #075b52); }\n.ds-edit textarea::placeholder { color: var(--sc-muted, #53615a); opacity: 1; }\n.ds-edit textarea:focus-visible { outline: 2px solid var(--sc-accent-ink, #075b52); outline-offset: 3px; }"
+    },
+    {
+      "name": "结果面板",
+      "kind": "card",
+      "refersTo": "evidence-panel",
+      "description": "用细横线、图库名称和左对齐的状态提示组织结果。",
+      "html": "<section class=\"ds-results\" aria-label=\"检索结果\"><header><h2>检索结果</h2><span>FashionIQ</span></header><div class=\"ds-wait\"><h3>等待查询</h3><p>上传参考图，或从左侧选择一个示例。</p></div></section>",
+      "css": ".ds-results { padding-top: .92rem; border-top: 1px solid var(--sc-line, #dbdfd8); color: var(--sc-ink, #232925); font-family: var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); }\n.ds-results header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-bottom: .7rem; border-bottom: 1px solid var(--sc-line, #dbdfd8); }\n.ds-results h2 { margin: 0; font-size: clamp(1.34rem, 1.7vw, 1.68rem); font-weight: 660; }\n.ds-results header span { color: var(--sc-muted, #53615a); font-size: .83rem; }\n.ds-wait { display: grid; align-content: center; min-height: clamp(15rem, 22vw, 22rem); margin-top: 1rem; padding: 2rem 2.25rem; background: var(--sc-card, #ffffff); }\n.ds-wait h3 { margin: 0 0 .55rem; font-size: 1.45rem; font-weight: 650; }\n.ds-wait p { margin: 0; color: var(--sc-muted, #53615a); }"
+    },
+    {
+      "name": "换图对照摘要",
+      "kind": "custom",
+      "refersTo": "replay-summary",
+      "description": "对齐固定英文指令、两组官方目标名次和名次变化。",
+      "html": "<section class=\"ds-replay\" aria-label=\"所选方法的换图对照\"><div class=\"ds-command\"><span>固定修改指令</span><blockquote lang=\"en\">is more hawaiian. Is a brighter color and has a floral pattern.</blockquote></div><div><span>原参考图 · 官方目标</span><strong>#1</strong></div><div><span>替换图 · 官方目标</span><strong>#547</strong></div><div class=\"ds-change\"><span>双路等权 RRF</span><strong>下降 546 位</strong></div></section>",
+      "css": ".ds-replay { display: grid; grid-template-columns: 2.4fr 1fr 1fr 1.13fr; overflow: hidden; color: var(--sc-ink, #232925); background: var(--sc-card, #ffffff); border-block: 1px solid var(--sc-line, #dbdfd8); font-family: var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); }\n.ds-replay > div { display: flex; flex-direction: column; justify-content: center; gap: .35rem; min-width: 0; padding: clamp(.75rem, 1.45vw, 1.5rem); overflow-wrap: anywhere; }\n.ds-replay > div + div { border-left: 1px solid var(--sc-line, #dbdfd8); }\n.ds-replay span { color: var(--sc-muted, #53615a); font-size: .83rem; }\n.ds-replay strong { font: 650 clamp(1.6rem, 3.05vw, 2.85rem)/1.2 var(--sc-display, \"VectoSearch Display\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); font-variant-numeric: tabular-nums; }\n.ds-command { background: var(--sc-peach, #fff0d9); }\n.ds-command span { color: #654318; }\n.ds-command blockquote { margin: 0; font: 620 1rem/1.5 var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); }\n.ds-change { background: var(--sc-accent-wash, #e1f4ee); }\n.ds-change span, .ds-change strong { color: var(--sc-accent-ink, #075b52); }\n.ds-change strong { font-size: clamp(1.15rem, 1.7vw, 1.75rem); }"
+    },
+    {
+      "name": "照片托盘",
+      "kind": "custom",
+      "refersTo": "photo-tray",
+      "description": "用统一图高、浅色背景和图注对齐回放照片。",
+      "html": "<div class=\"ds-photos\"><figure><div>图片待准备</div><figcaption>参考图</figcaption></figure><figure class=\"ds-photo-result\"><div>图片待准备</div><figcaption>第 1 名</figcaption></figure></div>",
+      "css": ".ds-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; color: var(--sc-muted, #53615a); font: .82rem/1.35 var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); text-align: center; }\n.ds-photos figure { margin: 0; min-width: 0; }\n.ds-photos figure > div { display: grid; place-items: center; overflow: hidden; height: clamp(7.8rem, 11.35vw, 10.5rem); padding: .35rem; background: var(--sc-card, #ffffff); border-radius: .2rem; }\n.ds-photos figure.ds-photo-result > div { background: var(--sc-cyan-wash, #e6f5f5); }\n.ds-photos img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }\n.ds-photos figcaption { margin-top: .4rem; }"
+    },
+    {
+      "name": "图表释义面板",
+      "kind": "card",
+      "refersTo": "analysis-notes",
+      "description": "用薄荷色面板集中放置指标定义及关键读数。",
+      "html": "<aside class=\"ds-notes\" aria-label=\"图表释义\"><h3>如何读这张图</h3><p>M = (R@10 + R@50) / 2。R@K 表示官方目标出现在前 K 名的查询比例。</p><dl><div><dt>在线等权 RRF · M</dt><dd>66.67%</dd></div><div><dt>离线 RER@300 · M</dt><dd>68.33%</dd></div></dl></aside>",
+      "css": ".ds-notes { padding: 1rem 1.15rem; border-top: 1px solid var(--sc-line, #dbdfd8); color: var(--sc-ink, #232925); font-family: var(--sc-body, \"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); background: var(--sc-accent-wash, #e1f4ee); }\n.ds-notes h3 { margin: 0 0 .5rem; font-size: 1.16rem; font-weight: 650; }\n.ds-notes p { margin: 0 0 .65rem; color: var(--sc-muted, #53615a); font-size: .875rem; }\n.ds-notes dl { display: grid; gap: .65rem; margin: 0; }\n.ds-notes dl div { display: grid; gap: .2rem; padding-top: .6rem; border-top: 1px solid #b9d9d1; }\n.ds-notes dt { color: var(--sc-accent-ink, #075b52); font-size: .85rem; }\n.ds-notes dd { margin: 0; font: 660 clamp(1.4rem, 2.3vw, 2rem)/1.15 var(--sc-display, \"VectoSearch Display\", \"Microsoft YaHei\", \"PingFang SC\", sans-serif); font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "服饰照片对照",
+    "overview": "让参考图、英文修改指令、结果图和名次在同一视线内可互相核对。使用原始服饰图像和明确的图注，让访客从照片中判断颜色、图案和剪裁的变化。\n\n暖白底色、深墨文字和细线划分信息。图文检索使用紧凑的原生表单，实验页面给并排照片和带数字标签的图表留出空间。界面说明以中文为主，保留品牌、方法和指标原名及原始英文指令。",
+    "keyCharacteristics": [
+      "用并排图像承载证据，用邻近的名次和标签说明每张图的角色。",
+      "暖色标记主要操作和修改指令，薄荷色与浅青色标记状态和对照结果。",
+      "用平面托盘、细线和留白组织内容，圆角集中用于表单和操作控件。"
+    ],
+    "rules": [
+      {
+        "name": "The Labeled Evidence Rule.",
+        "body": "用方法名、数值和单位说明图表中的颜色差异。",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do 以统一图幅对齐相关照片，并在图下标明角色或名次。",
+      "Do 在比较区域标出固定的指令与评价对象。",
+      "Do 在图表旁说明指标定义或统计范围，并直接标出读数。"
+    ],
+    "donts": [
+      "Don't 裁掉服饰轮廓以填满照片托盘。",
+      "Don't 用颜色单独表达名次、控件状态或图表类别。"
+    ]
+  }
+}

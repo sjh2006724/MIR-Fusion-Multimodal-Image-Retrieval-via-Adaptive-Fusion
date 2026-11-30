@@ -8,6 +8,9 @@ __pycache__/
 .env.*
 .streamlit/secrets.toml
 .model-cache/
+/data/
+/data_pedia/fashionpedia_parquet/
+/.studio-browser-preview-*/
 data_fashioniq/
 data_flickr30k/
 data_paco/

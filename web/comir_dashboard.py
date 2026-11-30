@@ -38,7 +38,7 @@ def _recall_fig(metrics, key):
     chart(fig,key=key)
 
 
-def quality(rows, cohort, pilot):
+def quality(rows, pilot):
     st.subheader("E1 · 召回随排序深度的变化")
     fashioniq = measures(rows)
     fashion200k = pilot["caption_recall"] if pilot else {}
@@ -57,8 +57,6 @@ def quality(rows, cohort, pilot):
             _recall_fig({m:fashion200k[m] for m in methods if m in fashion200k}, "recall-fashion200k")
         else:
             st.info("Fashion200K 抽样报告待生成。")
-    if cohort != "modalities":
-        st.caption("FashionIQ 的单模态对照可在「60 条同输入对照」中查看。")
     metrics = {m:fashioniq[m] for m in methods if m in fashioniq}
     if not metrics:
         return
@@ -208,18 +206,10 @@ def dashboard(settings):
         query_type(report["cohorts"]["historical"],report["types"])
         return
 
-    cols = st.columns(2 if page==PAGES[2] else 3)
-    role = "modalities"
-    if page != PAGES[2]:
-        options = {"historical":"330 条历史复盘", "dev":"90 条开发", "check":"75 条历史校验"}
-        if page==PAGES[0]:
-            options["modalities"] = "60 条同输入对照"
-        else:
-            options = {"historical":"历史复盘", "dev":"开发", "check":"历史校验"}
-        role = cols[0].selectbox("评价范围",list(options),index=len(options)-1 if page==PAGES[0] else 0,
-                                 format_func=options.get,key=f"mir-cohort-{page}")
-    cat = cols[-2].selectbox("服装类别",[None,*CATEGORIES],format_func=lambda key:CATEGORIES.get(key,"全部"))
-    trait = cols[-1].selectbox("指令类型",[None,*report["types"]],format_func=lambda key:report["types"].get(key,"全部"))
+    category_col, trait_col = st.columns(2)
+    role = "modalities" if page==PAGES[2] else "historical"
+    cat = category_col.selectbox("服装类别",[None,*CATEGORIES],format_func=lambda key:CATEGORIES.get(key,"全部"))
+    trait = trait_col.selectbox("指令类型",[None,*report["types"]],format_func=lambda key:report["types"].get(key,"全部"))
     rows = [r for r in report["cohorts"][role]
             if (cat is None or r["category"]==cat) and (trait is None or trait in r["types"])]
     if page!=PAGES[1]:
@@ -229,7 +219,7 @@ def dashboard(settings):
         return
     if page==PAGES[0]:
         pilot = read(DEMO_REPORT)["result"] if DEMO_REPORT.is_file() else None
-        quality(rows,role,pilot)
+        quality(rows,pilot)
     elif page==PAGES[1]:
         k = st.radio("命中截断位置",KS,index=2,horizontal=True)
         complementarity(demo_data(settings),rows,k)

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "assets/showcase.css"
+        ],
+        "createdAt": "2026-11-29T13:35:50.372Z",
+        "reason": "Intentional editorial orange top rules; both flagged selectors explicitly set border-radius: 0, confirmed in CSS and rendered pages."
+      }
+    ]
+  }
+}

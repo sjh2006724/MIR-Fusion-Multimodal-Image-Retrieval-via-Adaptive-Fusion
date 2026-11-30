@@ -2,7 +2,6 @@
 
 
 import os
-from datasets import Dataset
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -62,6 +61,8 @@ def rows(offset, length):
         files = sorted(Path(LOCAL_DATA_DIR).glob("**/*.parquet"))
         if not files:
             raise FileNotFoundError(f"No parquet files found under {LOCAL_DATA_DIR}")
+        from datasets import Dataset
+
         _DATASET = Dataset.from_parquet([str(f) for f in files])
     records = []
     end = min(offset + length, len(_DATASET))

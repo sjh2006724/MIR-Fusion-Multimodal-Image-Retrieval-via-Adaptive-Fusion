@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from cuelens.cir.dataset import Query
-from cuelens.cir_bpl.actions import BASE, SIMPLE, hit_score
+from cuelens.cir_bpl.actions import BASE, SIMPLE
 from cuelens.comir.runtime import COMIR, QWEN, explain, frozen_policy, output
 from .comir_common import (BRAND_NAME, READY, chart, engine, heading, image_cards,
                            method_name, numpy_file, rank, sample, selected_id)
@@ -149,64 +149,6 @@ def _movement(blob, before, after, chosen, *, key):
                       updatemenus=[dict(type="buttons",buttons=[dict(label="播放排名移动",method="animate",
                           args=[None,{"frame":{"duration":85,"redraw":False},"fromcurrent":False}])])])
     chart(fig,key=key)
-
-
-def theater(settings):
-    heading("偏好学习决策剧场","根据原始分数重算候选动作。BPL 每次最多把一张候选图片提升到第 10 或第 50 名。")
-    data,meta,blob = sample(settings,"comir-theater-case")
-    if blob is None:
-        return
-    policy = frozen_policy()
-    a,b,c = st.columns(3)
-    alpha = a.slider("Qwen 融合权重 α",0.,.5,.15,.01)
-    utility = b.slider("最低预计收益",-.05,.20,float(policy[-2]),.005)
-    risk = c.slider("最高负收益概率",0.,.5,float(policy[-1]),.01)
-    if (alpha,utility,risk)!=(.15,*policy[-2:]):
-        st.warning("探索参数已改变。此视图仅描述当前查询的重算结果。")
-    ctx,after,chosen,actions,_ = explain(blob["query"],blob["ids"],blob["csm"],blob["qwen"],policy,
-                                        alpha=alpha,utility=utility,risk=risk)
-    input_view(data,meta,blob)
-    order = ranks(ctx,after)
-    if meta["row"]:
-        target = meta["row"]["target"]
-        before_rank = rank(blob["ids"],ctx.fused,target)
-        after_rank = rank(blob["ids"],after,target)
-        st.metric("官方目标排名",f"{before_rank} → {after_rank}",f"实际 ΔM {hit_score(after_rank)-hit_score(before_rank):+.2f}")
-    else:
-        st.caption("当前用户查询只有预测概率与排序结果。")
-    ids = blob["ids"]
-    reasons = {"qualified":"通过门槛","negative_risk":"超过风险限制","utility_below_floor":"预计收益低于门槛"}
-    actual_target = meta["row"]["target"] if meta["row"] else None
-    actions_table = [{"挑战图片":v["id"],"边界原图":v["anchor"],"CSMCIR":v["csm_rank"],"Qwen":v["qwen_rank"],
-                   "融合排名":v["before"],"动作边界":v["boundary"],"P(+)":v["probability_positive"],
-                   "P(0)":v["probability_zero"],"P(−)":v["probability_negative"],"收益":v["utility"],
-                   "决策":"选中" if v["selected"] else reasons[v["reason"]]} for v in actions]
-    if actual_target:
-        current_rank = rank(ids,ctx.fused,actual_target)
-        for item,v in zip(actions_table,actions,strict=True):
-            candidate_rank = v["boundary"] if v["id"]==actual_target else current_rank+int(v["boundary"]<=current_rank<v["before"])
-            item["若执行的实际 ΔM"] = hit_score(candidate_rank)-hit_score(current_rank)
-    st.dataframe(actions_table,hide_index=True,width="stretch")
-    if not actions:
-        st.caption("当前查询没有满足候选生成条件的边界挑战者。")
-    else:
-        aid = st.selectbox("查看挑战者与边界候选",range(len(actions)),
-                           format_func=lambda i:f"{actions[i]['id']} · 争取第 {actions[i]['boundary']} 名")
-        record = actions[aid]
-        image_cards(data,[record["id"],record["anchor"]],["挑战者","边界候选"])
-        st.caption(f"主干校准分差 {record['csm_delta']:+.3f} · Qwen 校准分差 {record['qwen_delta']:+.3f} · "
-                   f"两路 Top-10 重合 {record['overlap10']:.0%}。")
-    depth = st.radio("查看排名范围",(10,50),horizontal=True)
-    _rank_table(blob,order,depth)
-    if st.button("Execute BPL",type="primary"):
-        _movement(blob,ctx.fused,after,chosen,key="comir-decision-animation")
-
-
-def _rank_table(blob, orders, head):
-    ids = blob["ids"]
-    rows = [{"排名":j,**{method_name(name):str(ids[order[j-1]]) for name,order in orders.items()}}
-            for j in range(1,min(head,len(ids))+1)]
-    st.dataframe(rows,hide_index=True,width="stretch")
 
 
 STEPS = ("输入","两路查询编码","CSMCIR MaxSim","Qwen 语义匹配","双空间融合","BPL 决策","最终结果")

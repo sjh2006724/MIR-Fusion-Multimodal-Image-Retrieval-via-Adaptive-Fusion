@@ -22,6 +22,8 @@ python -m venv .venv
 
 Windows 建议克隆到较短路径。也可运行 `python -m streamlit run app_showcase.py --server.port 8503`。实验报告和检索回放的资产要求见下节。
 
+排序决策实验室位于 [`/decision`](http://localhost:8503/decision)。按上面的启动步骤即可在 CPU 上使用随仓库发布的 13 份分数快照，调参、执行 BPL 和模拟候选提升。未准备 FashionIQ 原图时会显示占位图。实时上传检索所需模型与图库见下节。课堂操作与数据来源见 [排序决策实验室](docs/ranking-decision-lab.md)。
+
 若在支持 CUDA 13.0 的驱动环境中复现，可在安装其余依赖前，用官方 wheel 安装实验版本。其他 CUDA 环境应按 PyTorch 的安装指引选择匹配驱动的 wheel。
 
 ~~~powershell
@@ -65,6 +67,7 @@ python -m cuelens.comir.prepare publish
 在 [实验结果](http://localhost:8503/experiments) 的 E1 可查看 FashionIQ 和 Fashion200K 两张召回曲线。Fashion200K 曲线使用随代码发布的 `reports/fashion200k/pilot.json`。标准 TIRG 查询文件返回 403，本轮使用 288 张镜像图片和 48 条商品描述单词替换查询。
 
 ~~~powershell
+python -m pip install 'datasets==4.7.0'
 python -m cuelens.comir.fashion200k_data
 python -m cuelens.comir.fashion200k_experiment
 python -m cuelens.comir.fashion200k_experiment --publish

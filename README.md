@@ -18,7 +18,7 @@ python -m venv .venv
 .\start_showcase.ps1
 ~~~
 
-浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。工作台提供 **Image-only / Text-only / MIR-Fusion** 三个模式及同输入对比。侧边栏提供双语义空间、偏好学习决策、七步回放、E1–E5 实验、失败案例与架构。历史实验可从「实验结果 → 历史实验归档」进入。经典 Demo 继续通过 `./start_cuelens.ps1` 启动（8502），包含 Phase 11 的等权 RRF、跨类别样式及单模态检索入口。
+浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。工作台提供 **Image-only / Text-only / MIR-Fusion** 三个模式及同输入对比。侧边栏提供双语义空间、偏好学习决策、七步回放与 E1–E4 实验。实验页 E1 并排展示 FashionIQ 和 Fashion200K 的召回曲线。经典 Demo 继续通过 `./start_cuelens.ps1` 启动（8502），包含 Phase 11 的等权 RRF、跨类别样式及单模态检索入口。
 
 Windows 建议克隆到较短路径。也可运行 `python -m streamlit run app_showcase.py --server.port 8503`。实验报告和检索回放的资产要求见下节。
 
@@ -31,7 +31,7 @@ $env:VECTO_DEVICE='cuda'
 
 ## MIR-Fusion 资产与复现
 
-仅浏览 E1–E5 汇总可直接使用随代码附带的 `reports/comir/analytics.json`。加载候选图片需要 FashionIQ 原图及 `results/fashioniq/{split,manifest}.json`。实时运行需要 CSMCIR、Qwen 权重，以及两个预编码图库。
+仅浏览实验图表可直接使用随代码附带的 `reports/comir/analytics.json`。加载候选图片需要 FashionIQ 原图及 `results/fashioniq/{split,manifest}.json`。实时运行需要 CSMCIR、Qwen 权重，以及两个预编码图库。
 
 已有本地资产时，直接运行投影与回放命令。新检出先按下文准备 FashionIQ 和 CSMCIR，再补齐 Qwen。使用相同的 bfloat16 CUDA 运行环境可直接复用冻结图库。
 
@@ -62,7 +62,7 @@ python -m cuelens.comir.prepare publish
 
 ## Fashion200K 迁移实验
 
-点击 Showcase 侧边栏的「Fashion200K 实验结果」，或打开 [Fashion200K 实验页](http://localhost:8503/fashion200k)，查看六路指标、分类图和逐查询案例。经典入口也有 Fashion200K 导航。随代码发布的报告位于 `reports/fashion200k/pilot.json`。准备本地实验数据后，案例会显示真实商品缩略图。标准 TIRG 查询文件返回 403，本页使用 288 张镜像图片和 48 条商品描述单词替换查询。
+在 [实验结果](http://localhost:8503/experiments) 的 E1 可查看 FashionIQ 和 Fashion200K 两张召回曲线。Fashion200K 曲线使用随代码发布的 `reports/fashion200k/pilot.json`。标准 TIRG 查询文件返回 403，本轮使用 288 张镜像图片和 48 条商品描述单词替换查询。
 
 ~~~powershell
 python -m cuelens.comir.fashion200k_data
@@ -152,12 +152,12 @@ python -m cuelens.cir_dual.efficiency combine
 SER 使用上一轮已冻结的图像和查询向量。依次运行
 `python -B -m cuelens.cir_ser.p0`、`python -B -m cuelens.cir_ser.p1`、
 `python -B -m cuelens.cir_ser.report`，在 `results/cuelens-cir-ser/` 生成逐查询信息和研究汇总。
-本轮 SER 未通过采用门控。Demo 的「实验结果 → 历史实验归档」可切换 SER · P0–P1 研究。
+本轮 SER 未通过采用门控。已发布的实验报告位于 `reports/cir-ser/`。
 详见 [cuelens_ser_progress.md](cuelens_ser_progress.md)。
 
 ## BPL 研究
 
-BPL 使用冻结的 CSMCIR 和 Qwen 分数学习前十／前五十边界插入。CPU 五折训练和实际排序结果见 [cuelens_bpl_progress.md](cuelens_bpl_progress.md)。本轮未通过采用门控。打开 Demo 的「实验结果 → 历史实验归档」可切换 BPL · P2 研究。
+BPL 使用冻结的 CSMCIR 和 Qwen 分数学习前十／前五十边界插入。CPU 五折训练和实际排序结果见 [cuelens_bpl_progress.md](cuelens_bpl_progress.md)。本轮未通过采用门控。已发布的实验报告位于 `reports/cir-bpl/`。
 
 ### 从干净检出复现 BPL
 

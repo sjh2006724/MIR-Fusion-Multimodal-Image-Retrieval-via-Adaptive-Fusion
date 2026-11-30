@@ -25,7 +25,7 @@ def featured(report):
     return [max((r for r in rows if r["category"]==c),key=score) for c in CATEGORIES]
 
 
-def home(settings, search_page, replay_page, experiments_page, fashion200k_page):
+def home(settings, search_page, replay_page, experiments_page):
     report = analytics(settings)
     data = demo_data(settings)
     cards = featured(report)
@@ -48,7 +48,6 @@ def home(settings, search_page, replay_page, experiments_page, fashion200k_page)
             st.switch_page(search_page)
         replay.page_link(replay_page,label="查看检索回放",width="stretch")
         experiments.page_link(experiments_page,label="查看实验",width="stretch")
-    st.page_link(fashion200k_page,label="查看 Fashion200K 实验结果",icon=":material/checkroom:")
     if cards:
         heading("试试这些款式",f"每张卡片展示历史案例的参考图与 {BRAND_NAME} 第一名。")
         with st.container(key="sc-case-grid"):

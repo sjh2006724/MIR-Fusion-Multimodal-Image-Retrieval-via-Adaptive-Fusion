@@ -102,16 +102,6 @@ def rank(ids, order, iid):
     return int(found[0])+1 if len(found) else None
 
 
-def case_detail(data,row,methods):
-    if row is None:
-        return
-    st.markdown(f"**{short(row)}**")
-    st.write(row["edit"])
-    image_cards(data,[row["reference_id"],row["target"]],["参考图","FashionIQ 官方目标"])
-    st.dataframe([{"方法":method_name(m),"官方目标排名":row["methods"][m]["target_rank"]}
-                  for m in methods if m in row["methods"]],hide_index=True,width="stretch")
-
-
 def chart(fig, *, key=None, selectable=False):
     fig.update_layout(template="plotly_white",margin=dict(l=30,r=22,t=24,b=30))
     opts = {"on_select":"rerun","selection_mode":("points",)} if selectable else {}

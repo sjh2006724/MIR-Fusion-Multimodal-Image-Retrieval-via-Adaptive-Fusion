@@ -48,8 +48,12 @@ def _space(coords, vector, index, selected, target, near, title):
     return fig
 
 
-def explorer(settings):
-    heading("双语义空间探索器","每个空间独立拟合 PCA。散点的二维距离仅用于展示，实际排名来自原始高维匹配。")
+def explorer(settings, *, embedded=False):
+    intro = "每个空间独立拟合 PCA。散点的二维距离仅用于展示，实际排名来自原始高维匹配。"
+    if embedded:
+        st.caption(intro)
+    else:
+        heading("双语义空间探索器", intro)
     data,meta,blob = sample(settings,"comir-explorer-case")
     if blob is None:
         return
@@ -59,7 +63,7 @@ def explorer(settings):
     if not path.is_file():
         st.info(READY)
         return
-    uid = f"{q.id}-{q.category}"
+    uid = f"{q.id}-{q.category}-{q.reference_id}"
     draft = st.text_input("固定参考图，修改文字",q.edit,key=f"comir-expl-text-{uid}")
     if st.button("重新编码并查看空间变化",disabled=(not draft.strip() or data is None)):
         try:
@@ -154,8 +158,12 @@ def _movement(blob, before, after, chosen, *, key):
 STEPS = ("输入","两路查询编码","CSMCIR MaxSim","Qwen 语义匹配","双空间融合","BPL 决策","最终结果")
 
 
-def replay(settings):
-    heading("全过程检索回放","按阶段查看真实查询、候选和在线计时。")
+def replay(settings, *, embedded=False):
+    intro = "按阶段查看真实查询、候选和在线计时。"
+    if embedded:
+        st.caption(intro)
+    else:
+        heading("全过程检索回放", intro)
     if st.radio("回放来源",(BRAND_NAME,"历史双模型回放"),horizontal=True)=="历史双模型回放":
         from web.cir_dual_study import replay as history
         history(settings,show_text_control=False)

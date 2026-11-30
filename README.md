@@ -18,11 +18,11 @@ python -m venv .venv
 .\start_showcase.ps1
 ~~~
 
-浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。工作台提供 **Image-only / Text-only / MIR-Fusion** 三个模式及同输入对比。侧边栏提供双语义空间、偏好学习决策、七步回放与 E1–E4 实验。实验页 E1 并排展示 FashionIQ 和 Fashion200K 的召回曲线。经典 Demo 继续通过 `./start_cuelens.ps1` 启动（8502），包含 Phase 11 的等权 RRF、跨类别样式及单模态检索入口。
+浏览器打开 [MIR-Fusion Showcase](http://localhost:8503/)。侧边栏包含 Overview、Studio、Explorer 和 Experiments。Studio 将三路单图对比与多轮迭代放在「单图查询」，多参考图属性绑定放在「多图查询」。Explorer 提供双语义空间、案例回放和排序决策实验室。实验页 E1 并排展示 FashionIQ 和 Fashion200K 的召回曲线。经典 Demo 继续通过 `./start_cuelens.ps1` 启动（8502），包含 Phase 11 的等权 RRF、跨类别样式及单模态检索入口。
 
 Windows 建议克隆到较短路径。也可运行 `python -m streamlit run app_showcase.py --server.port 8503`。实验报告和检索回放的资产要求见下节。
 
-排序决策实验室位于 [`/decision`](http://localhost:8503/decision)。按上面的启动步骤即可在 CPU 上使用随仓库发布的 13 份分数快照，调参、执行 BPL 和模拟候选提升。未准备 FashionIQ 原图时会显示占位图。实时上传检索所需模型与图库见下节。课堂操作与数据来源见 [排序决策实验室](docs/ranking-decision-lab.md)。
+排序决策实验室在 Explorer 中，也可以通过 [`/decision`](http://localhost:8503/decision) 进入。按上面的启动步骤即可在 CPU 上使用随仓库发布的 13 份分数快照，调参、执行 BPL 和模拟候选提升。未准备 FashionIQ 原图时会显示占位图。实时上传检索所需模型与图库见下节。课堂操作与数据来源见 [排序决策实验室](docs/ranking-decision-lab.md)。
 
 若在支持 CUDA 13.0 的驱动环境中复现，可在安装其余依赖前，用官方 wheel 安装实验版本。其他 CUDA 环境应按 PyTorch 的安装指引选择匹配驱动的 wheel。
 

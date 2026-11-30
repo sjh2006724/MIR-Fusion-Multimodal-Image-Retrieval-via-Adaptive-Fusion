@@ -16,11 +16,10 @@ from cuelens.comir.decision_lab import (DISTRIBUTION, METHODS, PREFERRED, REPORT
 from cuelens.comir.runtime import COMIR, QWEN, frozen_policy
 from web.cir_experiments import demo_data, photo
 from .comir_interactive import _movement
-from .comir_common import CATEGORIES, chart, heading, image_cards, numpy_file, query_for, read, selected_id
+from .comir_common import CATEGORIES, chart, heading, image_cards, live_queries, numpy_file, query_for, read, selected_id
 from .decision_figures import (ACTUAL, NAMES, crossover, decision_map, evidence_bars, group,
                                oracle_bars, probabilities, trajectory)
 
-LIVE = "工作台最近一次查询"
 RECOMMENDED = "推荐案例"
 REASONS = {"qualified":"通过收益和风险门槛","negative_risk":"预测负收益概率达到风险上限",
            "utility_below_floor":"预计收益未超过阈值"}
@@ -71,14 +70,14 @@ def case_controls(settings, catalog):
         if action:
             state["lab-boundary"] = int(action.split(":",1)[0])
 
-    live = state.get("comir-live")
+    live = live_queries()
     local = (bpl_output(settings)/"supervision-manifest.json").is_file()
     available = set(cases) if local else set(catalog["snapshots"])
     cols = st.columns(3)
-    role = cols[0].selectbox("数据范围",[ *ROLES, *([LIVE] if live is not None else [])],
+    role = cols[0].selectbox("数据范围",[*reversed(live), *ROLES],
                              format_func=lambda v:ROLES.get(v,v),key="lab-source")
-    if role==LIVE:
-        return None,live
+    if role in live:
+        return None,live[role]
     category = cols[1].selectbox("服装类别",[None,*CATEGORIES],
                                  format_func=lambda v:CATEGORIES.get(v,"全部服装"),key="lab-category")
     base = [r for r in cases.values() if r["role"]==role and (category is None or r["category"]==category)]
@@ -433,8 +432,9 @@ def mean_by_category(rows,categories,fn):
     return float(np.mean([np.mean([fn(r) for r in rows if r["category"]==c]) for c in categories]))
 
 
-def lab(settings):
-    heading("Ranking Decision Lab","跨模型融合与排序决策实验室")
+def lab(settings, *, embedded=False):
+    if not embedded:
+        heading("Ranking Decision Lab","跨模型融合与排序决策实验室")
     path=REPORTS/"catalog.json"
     if not path.is_file():
         st.info("实验室回放清单待生成。运行 python -m cuelens.comir.decision_lab。")

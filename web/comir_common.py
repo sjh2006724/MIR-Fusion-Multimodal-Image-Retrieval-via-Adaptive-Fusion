@@ -18,6 +18,8 @@ BRAND = f"{BRAND_NAME}: {BRAND_SUBTITLE}"
 COLORS = ("#ff9f1c","#2ebbad","#075f78","#d78230","#8576a7","#3f5680")
 CATEGORIES = {"dress":"连衣裙","shirt":"衬衫","toptee":"上衣"}
 READY = "先准备 FashionIQ 与双模型图库。生成回放和投影的命令见 README。"
+COMPOSED = "工作台 · 原始单图查询"
+REFINEMENT = "工作台 · 多轮迭代查询"
 
 
 @st.cache_data(show_spinner=False)
@@ -59,12 +61,15 @@ def heading(title, text):
     st.html(f'<header class="sc-section"><h1>{escape(title)}</h1><p>{escape(text)}</p></header>')
 
 
-def image_cards(data, ids, titles=None):
+def image_cards(data, ids, titles=None, *, action=None):
     if not len(ids):
         return
     cols = st.columns(len(ids))
     for j,(col,iid) in enumerate(zip(cols,ids,strict=True),1):
         col.html(photo(data,str(iid),titles[j-1] if titles else f"第 {j} 名 · {iid}"))
+        if action is not None:
+            with col:
+                action(str(iid))
 
 
 def query_for(row):
@@ -75,19 +80,33 @@ def short(row):
     return f"{CATEGORIES[row['category']]} · {row['id']} · {row['edit'][:64]}"
 
 
+def live_queries():
+    latest = st.session_state.get("comir-live-queries", {})
+    if COMPOSED not in latest and (previous := st.session_state.get("comir-live")) is not None:
+        return {COMPOSED: previous, **latest}
+    return latest
+
+
+def remember_live_query(source, result):
+    latest = st.session_state.setdefault("comir-live-queries", {})
+    latest.pop(source, None)
+    latest[source] = result
+
+
 def sample(settings, key, *, live=True):
     root = output(settings)/"replays"
     data = demo_data(settings)
     path = root/"manifest.json"
     cases = read(path) if path.is_file() else {}
-    live_result = st.session_state.get("comir-live")
-    names = ([f"用户工作台 · 最近一次 {BRAND_NAME}"] if live and live_result is not None else [])+list(cases)
+    recent = live_queries() if live else {}
+    names = [*reversed(recent), *cases]
     if not names:
         st.info(READY)
         return data,None,None
     selected = st.selectbox("查询案例",names,format_func=lambda s:short(cases[s]["row"]) if s in cases else s,key=key)
-    if selected not in cases:
-        return data, {"row":None,"timing":live_result["timing"],"elapsed_ms":live_result["elapsed_ms"]}, live_result
+    if selected in recent:
+        result = recent[selected]
+        return data, {"row":None,"timing":result["timing"],"elapsed_ms":result["elapsed_ms"]}, result
     meta = cases[selected]
     blob = read_cached_replay(root,selected,meta)
     return data,meta,blob

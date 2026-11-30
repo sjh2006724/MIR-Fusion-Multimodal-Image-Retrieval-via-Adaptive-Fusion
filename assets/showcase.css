@@ -185,6 +185,27 @@ button[data-testid="stBaseButton-secondary"]:enabled:hover {
 }
 .sc-section { margin-top: 1.45rem; }
 .sc-section h2, .sc-motivation h2 { font-size: clamp(1.67rem, 3vw, 2.53rem); }
+.st-key-studio-result-CoMIR [data-testid="stHeading"] h3 {
+  color: var(--sc-accent-ink);
+  border-bottom: 2px solid var(--sc-teal);
+  padding-bottom: .35rem;
+}
+.st-key-studio-result-CoMIR button[data-testid="stBaseButton-secondary"] {
+  padding-inline: .3rem;
+}
+.st-key-studio-result-CoMIR button[data-testid="stBaseButton-secondary"] p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.st-key-studio-query-reference {
+  max-width: 11rem;
+}
+.st-key-studio-query-reference .studio-photo > div {
+  height: 10rem;
+}
+.st-key-studio-refinement [data-testid="stHorizontalBlock"] .studio-photo > div {
+  max-height: 12rem;
+}
 .st-key-sc-case-grid [data-testid="stVerticalBlockBorderWrapper"] {
   background: var(--sc-card);
   border-color: var(--sc-line);

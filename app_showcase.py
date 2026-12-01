@@ -11,7 +11,7 @@ from web.comir_interactive import explorer, replay
 from web.comir_studio import MULTI, SINGLE, home, studio
 from web.decision_lab import lab
 
-EXPLORER_TABS = ("双语义空间 / Embedding Space", "案例回放 / Retrieval Replay", "排序决策实验室 / Decision Lab")
+EXPLORER_TABS = ("双语义空间 / Embedding Space", "排序决策实验室 / Decision Lab", "案例回放 / Retrieval Replay")
 
 
 def exploration(settings):
@@ -20,7 +20,7 @@ def exploration(settings):
     if pending:
         st.session_state["mir-explorer-tab"] = pending
     tabs = st.tabs(EXPLORER_TABS, key="mir-explorer-tab", on_change="rerun")
-    for tab, render in zip(tabs, (explorer, replay, lab), strict=True):
+    for tab, render in zip(tabs, (explorer, lab, replay), strict=True):
         if tab.open:
             with tab:
                 render(settings, embedded=True)
@@ -47,7 +47,7 @@ overview_page = st.Page(partial(home, studio_page, explorer_page, experiments_pa
 aliases = [
     st.Page(partial(jump, explorer_page, "explorer-tab-pending", selection), title=selection,
             url_path=route, visibility="hidden")
-    for route, selection in zip(("spaces", "replay", "decision"), EXPLORER_TABS, strict=True)
+    for route, selection in zip(("spaces", "decision", "replay"), EXPLORER_TABS, strict=True)
 ] + [
     st.Page(partial(jump, studio_page, "studio-mode-pending", selection), title=selection,
             url_path=route, visibility="hidden")

@@ -1,0 +1,179 @@
+/* The experiment page loads this stylesheet only on /experiments. */
+[data-testid="stMainBlockContainer"]:has(.st-key-mir-experiment-controls) {
+  padding-top: clamp(3.75rem, 4.6vw, 4.25rem);
+}
+
+.st-key-mir-experiment-controls {
+  padding-bottom: .85rem;
+  border-bottom: 1px solid #e0e7e3;
+}
+
+.st-key-mir-experiment-controls .sc-section {
+  margin-top: 0;
+  margin-bottom: .2rem;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  background: #fff3e2;
+}
+
+.st-key-mir-experiment-controls .sc-section h1 {
+  margin: 0 0 .25rem;
+  padding: 0;
+  color: var(--sc-ink);
+  font-size: clamp(1.55rem, 2.4vw, 2rem);
+  line-height: 1.2;
+}
+
+.st-key-mir-experiment-controls .sc-section p {
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+.st-key-mir-experiment-controls [data-testid="stWidgetLabel"] p {
+  color: var(--sc-muted);
+  font-size: .82rem;
+  font-weight: 600;
+}
+
+.st-key-mir-experiment-view [role="radiogroup"] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 36rem);
+  gap: .5rem;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.75rem;
+  height: 100%;
+  margin: 0;
+  padding: .45rem .5rem;
+  border: 1px solid #dbe2df;
+  border-radius: .65rem;
+  background: var(--sc-card);
+  color: var(--sc-ink);
+  text-align: center;
+  cursor: pointer;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"]:hover {
+  border-color: #a6bab4;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"]:has(input:checked) {
+  border-color: var(--sc-orange);
+  background: #fff3e2;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"]:has(input:focus-visible) {
+  outline: 2px solid var(--sc-accent-ink);
+  outline-offset: 2px;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"] > div > div:first-child {
+  display: none;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"] p {
+  font-size: .85rem;
+  line-height: 1.25;
+}
+
+.st-key-mir-experiment-view [data-testid="stRadioOption"] strong {
+  margin-inline-end: .2em;
+}
+
+.st-key-mir-experiment-controls [data-testid="stHorizontalBlock"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+.st-key-mir-experiment-controls [data-testid="stColumn"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.st-key-mir-experiment-controls [data-testid="stSelectbox"] [role="group"] {
+  min-height: 2.5rem;
+  border-color: #dbe2df;
+  border-radius: .5rem;
+  background: #e4f4ef;
+}
+
+.st-key-mir-experiment-controls [data-testid="stSelectbox"] [role="group"]:focus-within {
+  border-color: var(--sc-accent-ink);
+}
+
+[data-testid="stMain"]:has(.st-key-mir-experiment-controls) .mir-experiment-heading {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  margin: 0;
+  padding: .15rem 0 0;
+  color: var(--sc-accent-ink);
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  line-height: 1.3;
+}
+
+.mir-experiment-heading span {
+  flex: none;
+  padding: .22rem .45rem;
+  border-radius: .35rem;
+  background: var(--sc-orange);
+  color: #432a0a;
+  font: 700 .75rem/1.2 var(--sc-body);
+}
+
+[data-testid="stMain"]:has(.st-key-mir-experiment-controls) [data-testid="stCaptionContainer"] {
+  color: var(--sc-muted);
+  opacity: 1;
+}
+
+[data-testid="stMain"]:has(.st-key-mir-experiment-controls) [data-testid="stMetric"] {
+  background: #fff3e2;
+}
+
+.st-key-mir-recall-grid [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {
+  gap: .45rem;
+  container-type: inline-size;
+}
+
+@container (max-width: 23rem) {
+  .st-key-mir-recall-grid [data-testid="stCaptionContainer"] {
+    min-height: 2lh;
+  }
+}
+
+[data-testid="stMain"]:has(.st-key-mir-experiment-controls) [data-testid="stPlotlyChart"],
+[data-testid="stMain"]:has(.st-key-mir-experiment-controls) .js-plotly-plot {
+  position: relative;
+  border-radius: .8rem;
+  background: #faf9f6;
+}
+
+[data-testid="stMain"]:has(.st-key-mir-experiment-controls) [data-testid="stPlotlyChart"]::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #dce5e1;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+
+@media (max-width: 560px) {
+  .st-key-mir-experiment-view [data-testid="stRadioOption"] {
+    padding-inline: .15rem;
+  }
+
+  .st-key-mir-experiment-view [data-testid="stRadioOption"] p {
+    font-size: .75rem;
+  }
+
+  .st-key-mir-experiment-view [data-testid="stRadioOption"] strong {
+    display: block;
+    margin: 0 0 .15rem;
+  }
+}

@@ -1,6 +1,5 @@
 """Five linked views for the MIR-Fusion Ranking Decision Lab."""
 
-from collections import Counter
 from html import escape
 from io import BytesIO
 
@@ -11,7 +10,7 @@ import streamlit as st
 
 from cuelens.cir_bpl.actions import BASE, SIMPLE, hit_score, insert
 from cuelens.cir_bpl.data import Scores, output as bpl_output
-from cuelens.comir.decision_lab import (DISTRIBUTION, METHODS, PREFERRED, REPORTS, ROLES, TYPES,
+from cuelens.comir.decision_lab import (DISTRIBUTION, METHODS, PREFERRED, REPORTS, ROLES,
                                       Parameters, action_key, contribution, describe, fixed_pair, priority)
 from cuelens.comir.runtime import COMIR, QWEN, frozen_policy
 from web.cir_experiments import demo_data, photo
@@ -20,7 +19,6 @@ from .comir_common import CATEGORIES, chart, heading, image_cards, live_queries,
 from .decision_figures import (ACTUAL, NAMES, crossover, decision_map, evidence_bars, group,
                                oracle_bars, probabilities, trajectory)
 
-RECOMMENDED = "推荐案例"
 REASONS = {"qualified":"通过收益和风险门槛","negative_risk":"预测负收益概率达到风险上限",
            "utility_below_floor":"预计收益未超过阈值"}
 
@@ -64,8 +62,8 @@ def case_controls(settings, catalog):
     cases = catalog["cases"]
     pending = state.pop("lab-case-pending",None)
     if pending:
-        case,kind,action = pending
-        state.update({"lab-source":cases[case]["role"],"lab-kind":kind,"lab-category":None,
+        case,action = pending
+        state.update({"lab-source":cases[case]["role"],"lab-category":None,
                       "lab-case":case,"lab-pending-action":action})
         if action:
             state["lab-boundary"] = int(action.split(":",1)[0])
@@ -80,20 +78,17 @@ def case_controls(settings, catalog):
         return None,live[role]
     category = cols[1].selectbox("服装类别",[None,*CATEGORIES],
                                  format_func=lambda v:CATEGORIES.get(v,"全部服装"),key="lab-category")
-    base = [r for r in cases.values() if r["role"]==role and (category is None or r["category"]==category)]
-    counts = Counter(t for r in base for t in r["types"])
-    kind = cols[2].selectbox("案例类型",[RECOMMENDED,*TYPES],key="lab-kind",
-                            format_func=lambda v:v+(" · 暂无样本" if v!=RECOMMENDED and not counts[v] else ""))
-    pool = [r for r in base if (kind==RECOMMENDED or kind in r["types"]) and r["id"] in available]
+    pool = [r for r in cases.values() if r["role"]==role and r["id"] in available
+            and (category is None or r["category"]==category)]
     if not pool:
-        st.info("该类当前没有可回放查询。" if counts[kind] or kind==RECOMMENDED else "该类在冻结记录中暂无样本。")
+        cols[2].info("该类当前没有可回放查询。")
         return None,None
     ordered = sorted(pool,key=priority,reverse=True)
     options = [r["id"] for r in ordered]
     if state.get("lab-case") and state["lab-case"] not in options:
         state["lab-case"] = options[0]
-    choice = st.selectbox("查询案例",options,key="lab-case",
-                         format_func=lambda iid:f"{iid} · {cases[iid]['edit'][:100]}")
+    choice = cols[2].selectbox("查询案例",options,key="lab-case",
+                               format_func=lambda iid:f"{iid} · {cases[iid]['edit'][:100]}")
     row = cases[choice]
     q = query_for(row)
     path = REPORTS/"scores"/f"{choice}.npz"
@@ -241,7 +236,7 @@ def dataset_view(catalog, role, default, snapshots_only):
         if snapshots_only and qid not in catalog["snapshots"]:
             st.caption("该点的冻结记录可见。打开完整回放需要本地双路分数缓存。")
         else:
-            st.session_state["lab-case-pending"]=(qid,RECOMMENDED,key)
+            st.session_state["lab-case-pending"]=(qid,key)
             st.session_state["lab-map-pending"]="Current Query"
             st.rerun()
 
@@ -405,7 +400,7 @@ def opportunity(settings, catalog, ctx, entries, entry, row, applied, signature)
         names=[r[0] for r in available]
         i=names.index(row["id"]) if row and row["id"] in names else -1
         choice=names[(i+1)%len(names)]
-        st.session_state["lab-case-pending"]=(choice,"遗漏机会",None)
+        st.session_state["lab-case-pending"]=(choice,None)
         st.rerun()
     if not entry:
         return

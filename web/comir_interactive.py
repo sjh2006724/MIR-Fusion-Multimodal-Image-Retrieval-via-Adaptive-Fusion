@@ -7,7 +7,7 @@ import streamlit as st
 from cuelens.cir.dataset import Query
 from cuelens.cir_bpl.actions import BASE, SIMPLE
 from cuelens.comir.runtime import COMIR, QWEN, explain, frozen_policy, output
-from .comir_common import (BRAND_NAME, READY, chart, engine, heading, image_cards,
+from .comir_common import (READY, chart, engine, heading, image_cards,
                            method_name, numpy_file, rank, sample, selected_id)
 
 
@@ -159,15 +159,8 @@ STEPS = ("输入","两路查询编码","CSMCIR MaxSim","Qwen 语义匹配","双�
 
 
 def replay(settings, *, embedded=False):
-    intro = "按阶段查看真实查询、候选和在线计时。"
-    if embedded:
-        st.caption(intro)
-    else:
-        heading("全过程检索回放", intro)
-    if st.radio("回放来源",(BRAND_NAME,"历史双模型回放"),horizontal=True)=="历史双模型回放":
-        from web.cir_dual_study import replay as history
-        history(settings,show_text_control=False)
-        return
+    if not embedded:
+        st.html('<header class="sc-section"><h1>全过程检索回放</h1></header>')
     data,meta,blob = sample(settings,"comir-replay-case")
     if blob is None:
         return

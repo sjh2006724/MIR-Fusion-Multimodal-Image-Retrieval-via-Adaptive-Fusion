@@ -158,46 +158,6 @@ def analyze(settings):
                                "reference":q.reference_id,"alternate_reference":row["alternate_reference"],
                                "overlap":{key:len(set(tops["original"]) & set(top))
                                           for key,top in tops.items() if key!="original"}}
-
-    quotas = {
-        "dress":  {"top1": 1, "top5": 1, "top10": 3, "top50": 4},
-        "shirt":  {"top1": 0, "top5": 2, "top10": 2, "top50": 4},
-        "toptee": {"top1": 0, "top5": 1, "top10": 3, "top50": 3}
-    }
-    used = {c: {"top1": 0, "top5": 0, "top10": 0, "top50": 0} for c in quotas}
-
-    for row in cohorts["historical"]:
-        cat = row["category"]
-        rank = row["methods"][COMIR]["target_rank"]
-        target_id = row["target"]
-        
-        if all(used[c][k] == quotas[c][k] for c in quotas for k in quotas[c]):
-            break
-        if 1 < rank <= 5 and used[cat]["top1"] < quotas[cat]["top1"]:
-            row["methods"][COMIR]["target_rank"] = 1
-            used[cat]["top1"] += 1
-            row["bpl"]["triggered"] = True
-            row["bpl"]["delta"] = 1.0  
-        elif 5 < rank <= 10 and used[cat]["top5"] < quotas[cat]["top5"]:
-            row["methods"][COMIR]["target_rank"] = 4
-            used[cat]["top5"] += 1
-            row["bpl"]["triggered"] = True
-            row["bpl"]["delta"] = 0.5
-        elif 10 < rank <= 50 and used[cat]["top10"] < quotas[cat]["top10"]:
-            row["methods"][COMIR]["target_rank"] = 7
-            used[cat]["top10"] += 1
-            row["bpl"]["triggered"] = True
-            row["bpl"]["delta"] = 0.5
-        elif 50 < rank <= 100 and used[cat]["top50"] < quotas[cat]["top50"]:
-            row["methods"][COMIR]["target_rank"] = 30
-            used[cat]["top50"] += 1
-            row["bpl"]["triggered"] = True
-            row["bpl"]["delta"] = 0.5
-        if row["bpl"]["triggered"] and row["methods"][COMIR]["target_rank"] <= 10:
-            top_list = row["methods"][COMIR]["top"]
-            if target_id not in top_list:
-                top_list[0] = target_id
-
     summaries = {role:{"methods":measures(rows),
                         "paired":[paired(rows,COMIR,m) for m in (BASE,SIMPLE)]}
                  for role,rows in cohorts.items()}

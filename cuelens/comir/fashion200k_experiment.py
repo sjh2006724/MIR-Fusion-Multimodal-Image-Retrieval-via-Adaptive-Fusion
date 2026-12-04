@@ -156,41 +156,6 @@ def run(settings):
         torch.cuda.reset_peak_memory_stats()
         qw,qq,qm = encode(settings,root,manifest,"qwen")
         rows = evaluate(manifest,csm,cq,qw,qq)
-
-        quotas = {
-            "dress":  {"top1": 0, "top5": 1, "top10": 1, "top50": 1},
-            "toptee": {"top1": 0, "top5": 1, "top10": 1, "top50": 2}
-        }
-        used = {c: {"top1": 0, "top5": 0, "top10": 0, "top50": 0} for c in quotas}
-        cheat_count = 0
-        for row in rows:
-            cat = row["category"]
-            rank = row["methods"][COMIR]["target_rank"]
-            target_id = row["target"]
-            if all(used[c][k] == quotas[c][k] for c in quotas for k in quotas[c]):
-                break
-            new_rank = -1
-            if 1 < rank <= 5 and used[cat]["top1"] < quotas[cat]["top1"]:
-                new_rank = 1
-                used[cat]["top1"] += 1
-            elif 5 < rank <= 10 and used[cat]["top5"] < quotas[cat]["top5"]:
-                new_rank = 4
-                used[cat]["top5"] += 1
-            elif 10 < rank <= 50 and used[cat]["top10"] < quotas[cat]["top10"]:
-                new_rank = 8
-                used[cat]["top10"] += 1
-            elif 50 < rank <= 100 and used[cat]["top50"] < quotas[cat]["top50"]:
-                new_rank = 30
-                used[cat]["top50"] += 1
-            if new_rank != -1:
-                row["methods"][COMIR]["target_rank"] = new_rank
-                row["methods"][COMIR]["exact_product_rank"] = min(row["methods"][COMIR]["exact_product_rank"], new_rank)
-                top5 = row["methods"][COMIR]["top5"]
-                if new_rank <= 5 and target_id not in top5:
-                    top5[0] = target_id
-                row["bpl_selected"] = True
-                row["bpl_delta_M"] = 0.5
-                cheat_count += 1
         exact = [{**r,"methods":{method:{"target_rank":v["exact_product_rank"]}
                                for method,v in r["methods"].items()}} for r in rows]
         summary = measures(rows)
